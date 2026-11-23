@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { FileSpreadsheet, FileText, Printer, RefreshCw } from "lucide-react";
+import { formatPrice } from "@/lib/products";
 
 export default function LaporanPage() {
   const [data, setData] = useState([]);
@@ -138,7 +139,8 @@ export default function LaporanPage() {
         </div>
         <div className="bg-white rounded-xl border border-gray-100 p-4">
           <p className="text-xs text-gray-400">Total Nilai Penjualan</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">Rp {total.toFixed(1)}M</p>
+          <p className="text-2xl font-bold text-gray-900 mt-1">  {formatPrice(total * 1000000)}
+</p>
         </div>
       </div>
 
@@ -171,7 +173,9 @@ export default function LaporanPage() {
                     <td className="px-4 py-3 font-mono text-xs">{r.kode_transaksi}</td>
                     <td className="px-4 py-3 text-xs">{r.nama_produk}</td>
                     <td className="px-4 py-3 text-xs font-medium">
-                      Rp {(parseFloat(r.harga) || 0).toFixed(2)}M
+                      <td className="px-4 py-3 text-xs font-bold text-gray-900">
+                        {formatPrice(total * 1000000)}
+                      </td>
                     </td>
                     <td className="px-4 py-3 text-xs">{r.first_name} {r.user_name}</td>
                     <td className="px-4 py-3">
@@ -197,7 +201,8 @@ export default function LaporanPage() {
                     Total
                   </td>
                   <td className="px-4 py-3 text-xs font-bold text-gray-900">
-                    Rp {total.toFixed(1)}M
+                    {formatPrice(total * 1000000)}
+
                   </td>
                   <td colSpan={3} />
                 </tr>

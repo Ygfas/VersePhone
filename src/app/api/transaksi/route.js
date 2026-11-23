@@ -1,0 +1,189 @@
+import { NextResponse } from "next/server";
+import pool from "@/lib/db";
+import { getSnapClient } from "@/lib/midtrans";
+
+// ── GET: Ambil riwayat transaksi berdasarkan user ──
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+  const id_user = searchParams.get("id_user");
+  const username = searchParams.get("username");
+  const email = searchParams.get("email");
+  const order_ids = searchParams.get("order_ids");
+
+  try {
+    let sql = `
+      SELECT 
+        t.id_transaksi,
+        t.id_user,
+        t.kode_transaksi,
+        t.status,
+        t.id_detail_produk,
+        p.id_produk,
+        p.nama as brand_produk,
+        COALESCE(p.jenis, p.nama) as nama_produk,
+        dp.RAM,
+        dp.ROM,
+        dp.warna,
+        dp.harga,
+        f.first_name,
+        f.user_name,
+        f.alamat,
+        f.no_tlp_or_email,
+        pem.waktu_pembayaran
+      FROM transaksi t
+      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN produk p ON dp.id_produk = p.id_produk
+      LEFT JOIN form_transaksi f ON t.id_form = f.id_form
+      LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
+    `;
+
+    const conditions = [];
+    const params = [];
+
+    // Filter berdasarkan id_user jika ada
+    if (id_user && id_user !== "null" && id_user !== "undefined" && !isNaN(Number(id_user))) {
+      conditions.push("t.id_user = ?");
+      params.push(Number(id_user));
+    }
+
+    // Filter berdasarkan username atau first_name
+    if (username && username.trim() !== "" && username !== "User") {
+      conditions.push("(f.user_name = ? OR f.first_name = ?)");
+      params.push(username.trim(), username.trim());
+    }
+
+    // Filter berdasarkan nomor telepon atau email
+    if (email && email.trim() !== "" && email.includes("@")) {
+      conditions.push("f.no_tlp_or_email = ?");
+      params.push(email.trim());
+    }
+
+    // Filter berdasarkan daftar kode transaksi lokal (agar pesanan guest di HP ini tetap terbaca)
+    if (order_ids && order_ids.trim() !== "") {
+      const idList = order_ids
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (idList.length > 0) {
+        conditions.push(`t.kode_transaksi IN (${idList.map(() => "?").join(",")})`);
+        params.push(...idList);
+      }
+    }
+
+    // Gabungkan filter dengan operator OR (jika salah satu cocok, tampilkan riwayatnya)
+    if (conditions.length > 0) {
+      sql += " WHERE " + conditions.join(" OR ");
+    }
+
+    sql += " ORDER BY t.id_transaksi DESC LIMIT 50";
+
+    const [rows] = await pool.query(sql, params);
+
+    // Format data untuk kebutuhan frontend
+    const formatted = rows.map((r) => {
+      // Hitung harga dalam rupiah
+      const numericPrice = r.harga
+        ? Math.round(parseFloat(r.harga) * 1000000)
+        : 0;
+
+      // Format tanggal
+      let formattedDate = "-";
+      if (r.waktu_pembayaran) {
+        try {
+          const d = new Date(r.waktu_pembayaran);
+          formattedDate = d.toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        } catch {
+          formattedDate = String(r.waktu_pembayaran);
+        }
+      }
+
+      return {
+        id: r.kode_transaksi,
+        id_transaksi: r.id_transaksi,
+        kode_transaksi: r.kode_transaksi,
+        status: r.status, // 'Pending', 'Success', 'Process', 'Shipped', 'Delivered', 'Cancelled'
+        name: r.nama_produk || r.brand_produk || "Smartphone Versephone",
+        brand: r.brand_produk,
+        ram: r.RAM ? `${r.RAM} GB` : null,
+        rom: r.ROM,
+        color: r.warna,
+        qty: 1,
+        price: numericPrice,
+        priceFormatted: `Rp ${numericPrice.toLocaleString("id-ID")}`,
+        date: formattedDate,
+        rawDate: r.waktu_pembayaran,
+        image: r.id_produk ? `/api/product/image/${r.id_produk}` : null,
+        alamat: r.alamat,
+        recipient: r.first_name || r.user_name,
+        phone: r.no_tlp_or_email,
+      };
+    });
+
+    return NextResponse.json(formatted, { status: 200 });
+  } catch (error) {
+    console.error("[GET /api/transaksi] Error:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// ── PATCH: Konfirmasi pesanan (Diterima / Selesai oleh user) ──
+export async function PATCH(req) {
+  try {
+    const body = await req.json();
+    const { order_id, id_transaksi, status } = body;
+
+    const targetIdentifier = order_id || id_transaksi;
+    if (!targetIdentifier) {
+      return NextResponse.json(
+        { error: "order_id atau id_transaksi wajib disertakan." },
+        { status: 400 }
+      );
+    }
+
+    const newStatus = status || "Delivered";
+    const allowedStatuses = ["Delivered", "Cancelled", "Success"];
+    if (!allowedStatuses.includes(newStatus)) {
+      return NextResponse.json(
+        { error: `Status ${newStatus} tidak diperbolehkan untuk konfirmasi user.` },
+        { status: 400 }
+      );
+    }
+
+    let sql = "";
+    let params = [];
+    if (order_id) {
+      sql = "UPDATE transaksi SET status = ? WHERE kode_transaksi = ?";
+      params = [newStatus, order_id];
+    } else {
+      sql = "UPDATE transaksi SET status = ? WHERE id_transaksi = ?";
+      params = [newStatus, id_transaksi];
+    }
+
+    const [result] = await pool.query(sql, params);
+
+    if (result.affectedRows === 0) {
+      return NextResponse.json(
+        { error: "Transaksi tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    console.log(`[PATCH /api/transaksi] Transaksi ${targetIdentifier} status diupdate ke: ${newStatus}`);
+
+    return NextResponse.json({
+      success: true,
+      message: "Pesanan berhasil dikonfirmasi.",
+      order_id: targetIdentifier,
+      status: newStatus,
+    });
+  } catch (error) {
+    console.error("[PATCH /api/transaksi] Error:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

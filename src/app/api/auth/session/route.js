@@ -12,6 +12,9 @@ export async function GET() {
 
     // Mengubah string JSON di cookie kembali menjadi objek
     const userData = JSON.parse(session.value);
+    if (userData && userData.role) {
+      userData.role = userData.role.toLowerCase();
+    }
     
     return NextResponse.json({ user: userData }, { status: 200 });
   } catch (error) {

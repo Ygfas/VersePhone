@@ -4,14 +4,14 @@ import pool from "@/lib/db";
 export async function GET() {
   try {
     const [rows] = await pool.query(`
-      SELECT p.*, d.jenis 
+      SELECT p.*, d.* 
       FROM produk p
-      LEFT JOIN detail_produk d ON p.id_detail_produk = d.id_detail_produk
+      LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
     `);
 
     const formattedRows = rows.map((item) => ({
       ...item,
-      gambar: item.gambar ? Buffer.from(item.gambar).toString("base64") : null,
+      gambar: item.id_produk ? `/api/product/image/${item.id_produk}` : null,
     }));
 
     return NextResponse.json(formattedRows, { status: 200 });

@@ -12,21 +12,19 @@ export async function GET(req) {
         t.kode_transaksi, 
         t.status,
         p.nama as nama_produk,
-        f.first_name, 
-        f.user_name, 
-        f.alamat, 
-        f.no_tlp_or_email,
+        f.alamat,
         pem.waktu_pembayaran,
         TO_BASE64(pem.bukti_pembayaran) as bukti_pembayaran
       FROM transaksi t
-      LEFT JOIN produk p ON t.id_produk = p.id_produk
+      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN produk p ON dp.id_produk = p.id_produk
       LEFT JOIN form_transaksi f ON t.id_form = f.id_form
       LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
     `;
 
     const params = [];
     if (q) {
-      sql += " WHERE t.kode_transaksi LIKE ? OR p.nama LIKE ? OR f.first_name LIKE ?";
+      sql += " WHERE t.kode_transaksi LIKE ? OR p.nama LIKE ? OR f.alamat LIKE ?";
       params.push(`%${q}%`, `%${q}%`, `%${q}%`);
     }
     

@@ -9,11 +9,12 @@ export async function GET(req) {
   try {
     let sql = `
       SELECT t.kode_transaksi, t.status,
-             pr.nama as nama_produk, pr.harga,
+             pr.nama as nama_produk, dp.harga,
              f.first_name, f.user_name, f.alamat, f.no_tlp_or_email,
              p.waktu_pembayaran
       FROM transaksi t
-      LEFT JOIN produk pr ON t.id_produk = pr.id_produk
+      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN produk pr ON dp.id_produk = pr.id_produk
       LEFT JOIN form_transaksi f ON t.id_form = f.id_form
       LEFT JOIN pembayaran p ON t.id_pembayaran = p.id_pembayaran
     `;

@@ -57,7 +57,7 @@ export async function POST(request) {
       id_user: user.id_user, // Sesuaikan dengan nama kolom primary key di tabel user Anda
       username: user.username,
       email: user.email,
-      role: user.role,
+      role: (user.role || 'user').toLowerCase(),
     };
 
     // Set cookie secara HTTP-Only agar aman dari XSS dan bisa dibaca oleh server untuk validasi Payment
@@ -72,7 +72,7 @@ export async function POST(request) {
 
     return NextResponse.json(
       {
-        role: user.role,
+        role: (user.role || 'user').toLowerCase(),
         user: userData, // Mengembalikan data user ke client untuk update state UI profil
         message: "Login berhasil!",
       },

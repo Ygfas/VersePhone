@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from "lucide-react";
+import { formatPrice } from "@/lib/products";
 
 const EMPTY_FORM = {
   nama: "", harga: "", stok: "",
@@ -171,7 +172,7 @@ export default function ProdukPage() {
                 <p className="font-semibold text-gray-900 text-sm">{r.nama}</p>
                 <p className="text-xs text-gray-400 mt-0.5 truncate">{r.jenis}</p>
                 <p className="text-sm font-bold text-gray-800 mt-1.5">
-                  Rp {(parseFloat(r.harga) || 0).toFixed(2)}M
+                  {formatPrice((Number(r.harga) || 0) * 1000000)}
                 </p>
                 <div className="flex items-center justify-between mt-2">
                   <span className="text-xs text-gray-400">Stok: {r.stok}</span>

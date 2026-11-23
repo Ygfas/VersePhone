@@ -5,13 +5,14 @@ export async function GET(request, { params }) {
   try {
     const { slug } = await params;
 
-    // Kita cari produk yang jenis-nya (setelah di-slugify) cocok dengan slug di URL
-    // Kita gunakan REGEXP_REPLACE untuk menyamakan format di DB dengan format slug kita
+    // Query perbaiki: fetch spesifikasi dari DB dengan join detail_produk.
+    // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok.
     const [rows] = await pool.query(
-      `SELECT p.*, d.* FROM produk p 
-       LEFT JOIN detail_produk d ON p.id_detail_produk = d.id_detail_produk 
-       WHERE LOWER(REGEXP_REPLACE(d.jenis, '[^a-zA-Z0-9]+', '-')) = ?`,
-      [slug]
+      `SELECT p.*, d.* FROM produk p
+       LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+       WHERE LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-')) = ?
+          OR LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-')) = ?`,
+       [slug, slug]
     );
 
     if (rows.length === 0) {
@@ -27,14 +28,10 @@ export async function GET(request, { params }) {
       id: data.id_produk,
       title: data.jenis || data.nama,
       brand: data.nama,
-      price: parseFloat(data.harga) * 1000000,
-      originalPrice: parseFloat(data.harga) * 1000000,
-      stock: data.stok ?? 0,
-      image: data.gambar
-        ? `data:image/jpeg;base64,${Buffer.from(data.gambar).toString(
-            "base64"
-          )}`
-        : "/placeholder.png",
+      price: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
+      originalPrice: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
+      stock: data.stok !== undefined && data.stok !== null ? parseInt(data.stok, 10) : 0,
+      image: data.id_produk ? `/api/product/image/${data.id_produk}` : '/placeholder.png',
       colors: data.warna ? data.warna.split(",").map((c) => c.trim()) : [],
       storage: data.ROM ? [data.ROM] : [],
       specs: {
@@ -46,6 +43,8 @@ export async function GET(request, { params }) {
         ...(data.warna && { "Pilihan Warna": data.warna }),
         ...(data.main_camera && { "Kamera Belakang": data.main_camera }),
         ...(data.selfie_camera && { "Kamera Depan": data.selfie_camera }),
+        ...(!data.main_camera && data.kamera_utama && { "Kamera Belakang": data.kamera_utama }),
+        ...(!data.selfie_camera && data.kamera_depan && { "Kamera Depan": data.kamera_depan }),
         ...(data.battery && { "Kapasitas Baterai": data.battery }),
         ...(data.charging && { "Daya Charging": data.charging }),
         ...(data.os && { "Sistem Operasi": data.os }),

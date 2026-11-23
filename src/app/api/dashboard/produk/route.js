@@ -7,14 +7,14 @@ export async function GET(req) {
   try {
     // PERBAIKAN: Gunakan backtick untuk kolom berspasi dan alias ("as") ke versi underscore
     let sql = `
-      SELECT p.id_produk, p.nama, p.harga, p.stok, p.id_detail_produk,
+      SELECT p.id_produk, p.nama, d.harga, d.stok, d.id_detail_produk,
              TO_BASE64(p.gambar) as gambar,
-             d.jenis, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
+             p.jenis, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
              d.\`main camera\` as main_camera, 
              d.\`selfie camera\` as selfie_camera, 
              d.battery, d.charging, d.os
       FROM produk p
-      LEFT JOIN detail_produk d ON p.id_detail_produk = d.id_detail_produk
+      LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
     `;
     const params = [];
     if (q) {
@@ -58,17 +58,17 @@ export async function POST(req) {
 
     await connection.beginTransaction();
 
-    // PERBAIKAN: Gunakan backtick pada saat INSERT
-    const [detailResult] = await connection.query(
-      `INSERT INTO detail_produk (jenis, RAM, ROM, SOC, jaringan, warna, \`main camera\`, \`selfie camera\`, battery, charging, os)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [jenis, RAM, ROM, SOC, jaringan, warna, main_camera, selfie_camera, battery, charging, os]
+    const [produkResult] = await connection.query(
+      "INSERT INTO produk (nama, jenis, gambar) VALUES (?, ?, ?)",
+      [nama, jenis, gambarBuffer]
     );
-    const id_detail_produk = detailResult.insertId;
+    const id_produk = produkResult.insertId;
 
+    // PERBAIKAN: Gunakan backtick pada saat INSERT
     await connection.query(
-      "INSERT INTO produk (nama, harga, gambar, id_detail_produk, stok) VALUES (?, ?, ?, ?, ?)",
-      [nama, harga, gambarBuffer, id_detail_produk, stok || 0]
+      `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok || 0, main_camera, selfie_camera, battery, charging, os]
     );
 
     await connection.commit();

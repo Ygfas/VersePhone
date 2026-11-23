@@ -8,7 +8,8 @@ export async function GET() {
              pr.nama as nama,
              p.waktu_pembayaran
       FROM transaksi t
-      LEFT JOIN produk pr ON t.id_produk = pr.id_produk
+      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN produk pr ON dp.id_produk = pr.id_produk
       LEFT JOIN pembayaran p ON t.id_pembayaran = p.id_pembayaran
       ORDER BY t.id_transaksi DESC
       LIMIT 20

@@ -18,15 +18,15 @@ export async function POST(request) {
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = name.replace(/\s+/g, "").toLowerCase(); // "Yogi Firmansyah" -> "yogifirmansyah"
 
-    // Cek apakah email sudah digunakan
+    // Cek apakah email, username, atau no_hp sudah digunakan
     const [existingUser] = await pool.query(
-      "SELECT id_user FROM user WHERE email = ? OR username = ?",
-      [cleanEmail, cleanUsername]
+      "SELECT id_user FROM user WHERE email = ? OR username = ? OR no_hp = ?",
+      [cleanEmail, cleanUsername, phone]
     );
 
     if (existingUser.length > 0) {
       return NextResponse.json(
-        { error: "Email atau Username sudah terdaftar!" },
+        { error: "Email, Username, atau Nomor HP sudah terdaftar!" },
         { status: 400 }
       );
     }
@@ -48,6 +48,12 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error("Register Error:", error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { error: "Email, Username, atau Nomor HP sudah terdaftar!" },
+        { status: 400 }
+      );
+    }
     return NextResponse.json(
       { error: "Gagal menyimpan data ke database", details: error.message },
       { status: 500 }

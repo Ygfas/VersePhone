@@ -25,28 +25,28 @@ export async function PUT(req, { params }) {
     await connection.beginTransaction();
 
     const [p] = await connection.query(
-      "SELECT id_detail_produk FROM produk WHERE id_produk = ?", [id]
+      "SELECT id_produk FROM produk WHERE id_produk = ?", [id]
     );
     if (p.length === 0) throw new Error("Produk tidak ditemukan");
 
    // PERBAIKAN: Gunakan backtick pada saat UPDATE
     await connection.query(
-      `UPDATE detail_produk SET jenis=?, RAM=?, ROM=?, SOC=?, jaringan=?, warna=?,
+      `UPDATE detail_produk SET RAM=?, ROM=?, SOC=?, jaringan=?, warna=?, harga=?, stok=?,
        \`main camera\`=?, \`selfie camera\`=?, battery=?, charging=?, os=?
-       WHERE id_detail_produk = ?`,
-      [jenis, RAM, ROM, SOC, jaringan, warna, main_camera, selfie_camera, battery, charging, os, p[0].id_detail_produk]
+       WHERE id_produk = ?`,
+      [RAM, ROM, SOC, jaringan, warna, harga, stok, main_camera, selfie_camera, battery, charging, os, id]
     );
 
     if (gambarFile && gambarFile.size > 0) {
       const buf = Buffer.from(await gambarFile.arrayBuffer());
       await connection.query(
-        "UPDATE produk SET nama=?, harga=?, stok=?, gambar=? WHERE id_produk=?",
-        [nama, harga, stok, buf, id]
+        "UPDATE produk SET nama=?, jenis=?, gambar=? WHERE id_produk=?",
+        [nama, jenis, buf, id]
       );
     } else {
       await connection.query(
-        "UPDATE produk SET nama=?, harga=?, stok=? WHERE id_produk=?",
-        [nama, harga, stok, id]
+        "UPDATE produk SET nama=?, jenis=? WHERE id_produk=?",
+        [nama, jenis, id]
       );
     }
 
@@ -65,13 +65,8 @@ export async function DELETE(req, { params }) {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    const [p] = await connection.query(
-      "SELECT id_detail_produk FROM produk WHERE id_produk = ?", [id]
-    );
     await connection.query("DELETE FROM produk WHERE id_produk = ?", [id]);
-    if (p.length > 0 && p[0].id_detail_produk) {
-      await connection.query("DELETE FROM detail_produk WHERE id_detail_produk = ?", [p[0].id_detail_produk]);
-    }
+    await connection.query("DELETE FROM detail_produk WHERE id_produk = ?", [id]);
     await connection.commit();
     return NextResponse.json({ success: true });
   } catch (e) {
