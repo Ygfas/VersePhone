@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
-import { getSnapClient } from "@/lib/midtrans";
+import { isImageHex, orderCreatedAtMs } from "@/lib/payment-sync";
+
+export const dynamic = "force-dynamic";
 
 // ── GET: Ambil riwayat transaksi berdasarkan user ──
 export async function GET(req) {
@@ -29,7 +31,8 @@ export async function GET(req) {
         f.user_name,
         f.alamat,
         f.no_tlp_or_email,
-        pem.waktu_pembayaran
+        DATE_FORMAT(pem.waktu_pembayaran, '%Y-%m-%d %H:%i:%s') AS waktu_sql,
+        LEFT(HEX(pem.bukti_pembayaran), 8) AS proof_hex
       FROM transaksi t
       LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
       LEFT JOIN produk p ON dp.id_produk = p.id_produk
@@ -40,39 +43,28 @@ export async function GET(req) {
     const conditions = [];
     const params = [];
 
-    // Filter berdasarkan id_user jika ada
+    // Filter ketat berdasarkan id_user yang sedang login (AND, bukan OR)
     if (id_user && id_user !== "null" && id_user !== "undefined" && !isNaN(Number(id_user))) {
       conditions.push("t.id_user = ?");
       params.push(Number(id_user));
-    }
-
-    // Filter berdasarkan username atau first_name
-    if (username && username.trim() !== "" && username !== "User") {
-      conditions.push("(f.user_name = ? OR f.first_name = ?)");
-      params.push(username.trim(), username.trim());
-    }
-
-    // Filter berdasarkan nomor telepon atau email
-    if (email && email.trim() !== "" && email.includes("@")) {
-      conditions.push("f.no_tlp_or_email = ?");
-      params.push(email.trim());
-    }
-
-    // Filter berdasarkan daftar kode transaksi lokal (agar pesanan guest di HP ini tetap terbaca)
-    if (order_ids && order_ids.trim() !== "") {
-      const idList = order_ids
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (idList.length > 0) {
-        conditions.push(`t.kode_transaksi IN (${idList.map(() => "?").join(",")})`);
-        params.push(...idList);
+    } else {
+      // Jika tidak ada user login, hanya ambil transaksi yang id_user-nya NULL (guest)
+      conditions.push("t.id_user IS NULL");
+      if (order_ids && order_ids.trim() !== "") {
+        const idList = order_ids
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (idList.length > 0) {
+          conditions.push(`t.kode_transaksi IN (${idList.map(() => "?").join(",")})`);
+          params.push(...idList);
+        }
       }
     }
 
-    // Gabungkan filter dengan operator OR (jika salah satu cocok, tampilkan riwayatnya)
+    // Gabungkan filter dengan operator AND
     if (conditions.length > 0) {
-      sql += " WHERE " + conditions.join(" OR ");
+      sql += " WHERE " + conditions.join(" AND ");
     }
 
     sql += " ORDER BY t.id_transaksi DESC LIMIT 50";
@@ -86,28 +78,38 @@ export async function GET(req) {
         ? Math.round(parseFloat(r.harga) * 1000000)
         : 0;
 
-      // Format tanggal
+      // Format tanggal (selalu ditampilkan dalam zona Asia/Jakarta).
+      // Epoch di kode transaksi dipakai lebih dulu supaya baris lama yang
+      // tersimpan dalam UTC tetap tampil di jam yang benar.
       let formattedDate = "-";
-      if (r.waktu_pembayaran) {
+      if (r.waktu_sql || r.kode_transaksi) {
         try {
-          const d = new Date(r.waktu_pembayaran);
-          formattedDate = d.toLocaleDateString("id-ID", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          });
+          const ms = orderCreatedAtMs(r.kode_transaksi, r.waktu_sql);
+          if (Number.isFinite(ms)) {
+            formattedDate = new Intl.DateTimeFormat("id-ID", {
+              timeZone: "Asia/Jakarta",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date(ms));
+          } else {
+            formattedDate = String(r.waktu_sql || "-");
+          }
         } catch {
-          formattedDate = String(r.waktu_pembayaran);
+          formattedDate = String(r.waktu_sql || "-");
         }
       }
+
+      const hasProof = isImageHex(r.proof_hex);
+      const isPaid = ["Process", "Shipped", "Delivered", "Success"].includes(r.status);
 
       return {
         id: r.kode_transaksi,
         id_transaksi: r.id_transaksi,
         kode_transaksi: r.kode_transaksi,
-        status: r.status, // 'Pending', 'Success', 'Process', 'Shipped', 'Delivered', 'Cancelled'
+        status: r.status, // 'Pending', 'Process', 'Shipped', 'Delivered', 'Cancelled'
         name: r.nama_produk || r.brand_produk || "Smartphone Versephone",
         brand: r.brand_produk,
         ram: r.RAM ? `${r.RAM} GB` : null,
@@ -117,7 +119,9 @@ export async function GET(req) {
         price: numericPrice,
         priceFormatted: `Rp ${numericPrice.toLocaleString("id-ID")}`,
         date: formattedDate,
-        rawDate: r.waktu_pembayaran,
+        rawDate: r.waktu_sql,
+        hasProof,
+        waitingReview: hasProof && !isPaid,
         image: r.id_produk ? `/api/product/image/${r.id_produk}` : null,
         alamat: r.alamat,
         recipient: r.first_name || r.user_name,

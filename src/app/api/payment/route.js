@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSnapClient } from "@/lib/midtrans";
+import { jakartaNowSql, syncTransaction } from "@/lib/payment-sync";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   const connection = await pool.getConnection();
@@ -17,6 +20,8 @@ export async function POST(req) {
       const alamat = formData.get("alamat");
       const no_tlp_or_email = formData.get("no_tlp_or_email");
       const file = formData.get("bukti_pembayaran");
+      const id_user = formData.get("id_user");
+      const id_alamat = formData.get("id_alamat");
 
       if (!id_produk || !first_name || !user_name || !alamat || !no_tlp_or_email) {
         return NextResponse.json({ error: "Semua field wajib diisi." }, { status: 400 });
@@ -37,11 +42,33 @@ export async function POST(req) {
       }
       const id_detail_produk = detailRows[0].id_detail_produk;
 
-      await connection.query("UPDATE detail_produk SET stok = stok - 1 WHERE id_detail_produk = ?", [id_detail_produk]);
+      const totalQty = 1; // Manual upload default qty = 1
+
+      await connection.query(
+        "UPDATE detail_produk SET stok = stok - ? WHERE id_detail_produk = ?",
+        [totalQty, id_detail_produk]
+      );
+
+      // Validasi id_user
+      let validIdUser = null;
+      const numUser = Number(id_user);
+      if (id_user && !isNaN(numUser) && numUser > 0 && numUser <= 2147483647) {
+        const [usr] = await connection.query("SELECT id_user FROM user WHERE id_user = ? LIMIT 1", [numUser]);
+        if (usr.length > 0) validIdUser = numUser;
+      }
+
+      // Validasi id_alamat
+      let validIdalamat = null;
+      const numalamat = Number(id_alamat);
+      if (id_alamat && !isNaN(numalamat) && numalamat > 0 && numalamat <= 2147483647) {
+        const [addr] = await connection.query("SELECT id_alamat FROM alamat_user WHERE id_alamat = ? LIMIT 1", [numalamat]);
+        if (addr.length > 0) validIdalamat = numalamat;
+      }
 
       const [formResult] = await connection.query(
-        "INSERT INTO form_transaksi (first_name, user_name, alamat, no_tlp_or_email) VALUES (?, ?, ?, ?)",
-        [first_name, user_name, alamat, no_tlp_or_email]
+        `INSERT INTO form_transaksi (id_user, first_name, user_name, alamat, no_tlp_or_email) 
+         VALUES (?, ?, ?, ?, ?)`,
+        [validIdUser, first_name, user_name, alamat, no_tlp_or_email]
       );
 
       let buffer = Buffer.from("");
@@ -52,7 +79,7 @@ export async function POST(req) {
         }
       }
 
-      const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+      const now = jakartaNowSql();
       const [bayarResult] = await connection.query(
         "INSERT INTO pembayaran (waktu_pembayaran, bukti_pembayaran) VALUES (?, ?)",
         [now, buffer]
@@ -60,8 +87,9 @@ export async function POST(req) {
 
       const kode_transaksi = `TRX-${Date.now()}`;
       await connection.query(
-        `INSERT INTO transaksi (kode_transaksi, status, id_detail_produk, id_form, id_pembayaran) VALUES (?, ?, ?, ?, ?)`,
-        [kode_transaksi, "Pending", id_detail_produk, formResult.insertId, bayarResult.insertId]
+        `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran) 
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [validIdUser, kode_transaksi, "Pending", id_detail_produk, formResult.insertId, validIdalamat, bayarResult.insertId]
       );
 
       await connection.commit();
@@ -209,6 +237,14 @@ export async function POST(req) {
           order_id: order_id,
           gross_amount: gross_amount,
         },
+        callbacks: {
+          finish: "testreactnative://checkout",
+        },
+        // Jendela bayar Midtrans 30 menit (selaras dengan Pending lokal)
+        expiry: {
+          unit: "minutes",
+          duration: 60,
+        },
         item_details: item_details,
         customer_details: {
           first_name: String(first_name).substring(0, 50),
@@ -257,17 +293,53 @@ export async function POST(req) {
       redirectUrl = transaction.redirect_url;
     }
 
-    // 3. Database Operations: kurangi stok & simpan transaksi
+    // Validasi id_user & id_alamat DI ATAS SEBELUM query insert
+    let validIdUser = null;
+    const numUser = Number(id_user);
+    if (id_user && !isNaN(numUser) && numUser > 0 && numUser <= 2147483647) {
+      const [usr] = await connection.query(
+        "SELECT id_user FROM user WHERE id_user = ? LIMIT 1",
+        [numUser]
+      );
+      if (usr.length > 0) validIdUser = numUser;
+    }
+    if (!validIdUser) {
+      return NextResponse.json(
+        { error: "id_user tidak valid. Silakan login sebelum checkout." },
+        { status: 400 }
+      );
+    }
+
+    let validIdalamat = null;
+    const numalamat = Number(id_alamat);
+    if (id_alamat && !isNaN(numalamat) && numalamat > 0 && numalamat <= 2147483647) {
+      const [addr] = await connection.query(
+        "SELECT id_alamat FROM alamat_user WHERE id_alamat = ? LIMIT 1",
+        [numalamat]
+      );
+      if (addr.length > 0) validIdalamat = numalamat;
+    }
+
+    // Hitung total quantity dari items
+    const totalQty = items && items.length > 0
+      ? items.reduce((acc, i) => acc + (Number(i.qty) || 1), 0)
+      : 1;
+
+    // Cek stok cukup untuk total quantity
+    if (detailRow.stok < totalQty) {
+      throw new Error(`Stok produk "${detailRow.nama || pid}" tidak cukup. Dibutuhkan: ${totalQty}, Tersedia: ${detailRow.stok}`);
+    }
+
     await connection.query(
-      "UPDATE detail_produk SET stok = GREATEST(0, stok - 1) WHERE id_detail_produk = ?",
-      [id_detail_produk]
+      "UPDATE detail_produk SET stok = GREATEST(0, stok - ?) WHERE id_detail_produk = ?",
+      [totalQty, id_detail_produk]
     );
 
     const [formResult] = await connection.query(
       `INSERT INTO form_transaksi (id_user, first_name, user_name, alamat, no_tlp_or_email) 
        VALUES (?, ?, ?, ?, ?)`,
       [
-        id_user || null,
+        validIdUser,
         String(first_name).substring(0, 50),
         String(user_name || "User").substring(0, 50),
         alamat,
@@ -275,19 +347,21 @@ export async function POST(req) {
       ]
     );
 
-    const nowFormatted = new Date().toISOString().slice(0, 19).replace("T", " ");
-    const [bayarResult] = await connection.query(
-      "INSERT INTO pembayaran (waktu_pembayaran) VALUES (?)",
-      [nowFormatted]
+    const nowFormatted = jakartaNowSql();
+    const snapMeta = Buffer.from(
+      JSON.stringify({
+        channel: payment_type === "cod" ? "cod" : "midtrans_snap",
+        gross_amount: payment_type === "cod" ? 0 : Math.round(Number(price)),
+        redirect_url: redirectUrl || null,
+        created_at: nowFormatted,
+        payment_type: payment_type || "all",
+      }),
+      "utf8"
     );
-
-    // Validasi id_alamat agar sesuai batas INT(11) dan foreign key alamat_user
-    let validIdAlamat = null;
-    const numAlamat = Number(id_alamat);
-    if (id_alamat && !isNaN(numAlamat) && numAlamat > 0 && numAlamat <= 2147483647) {
-      const [addr] = await connection.query("SELECT id_alamat FROM alamat_user WHERE id_alamat = ? LIMIT 1", [numAlamat]);
-      if (addr.length > 0) validIdAlamat = numAlamat;
-    }
+    const [bayarResult] = await connection.query(
+      "INSERT INTO pembayaran (waktu_pembayaran, bukti_pembayaran) VALUES (?, ?)",
+      [nowFormatted, snapMeta]
+    );
 
     // Initial status: 'Pending' (atau 'Process' jika COD)
     const initialStatus = payment_type === "cod" ? "Process" : "Pending";
@@ -295,12 +369,12 @@ export async function POST(req) {
       `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran) 
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        id_user || null,
+        validIdUser,
         order_id,
         initialStatus,
         id_detail_produk,
         formResult.insertId,
-        validIdAlamat,
+        validIdalamat,
         bayarResult.insertId,
       ]
     );
@@ -327,7 +401,7 @@ export async function POST(req) {
   }
 }
 
-// ── GET: Cek status transaksi ──
+// ── GET: Cek status transaksi (selalu rekonsiliasi dengan Midtrans) ──
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const order_id = searchParams.get("order_id") || searchParams.get("kode_transaksi");
@@ -338,75 +412,32 @@ export async function GET(req) {
 
   const connection = await pool.getConnection();
   try {
-    const [rows] = await connection.query(
-      `SELECT t.id_transaksi, t.kode_transaksi, t.status, pem.waktu_pembayaran,
-              dp.id_detail_produk, p.nama as nama_produk, dp.harga
-       FROM transaksi t
-       LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
-       LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
-       LEFT JOIN produk p ON dp.id_produk = p.id_produk
-       WHERE t.kode_transaksi = ?
-       LIMIT 1`,
-      [order_id]
-    );
+    // Midtrans adalah sumber kebenaran. Status lunas tidak pernah diturunkan,
+    // dan transaksi yang terlanjur Cancelled dipulihkan bila Midtrans
+    // menyatakan settlement/capture.
+    const synced = await syncTransaction(connection, order_id);
 
-    if (rows.length === 0) {
+    if (!synced.found) {
       return NextResponse.json({ error: "Transaksi tidak ditemukan." }, { status: 404 });
     }
 
-    const trx = rows[0];
-
-    // Jika status masih Pending, sinkronkan langsung dengan Midtrans API
-    if (trx.status === "Pending") {
-      try {
-        const snap = getSnapClient();
-        const midtransRes = await snap.transaction.status(order_id);
-        const transaction_status = midtransRes.transaction_status;
-        const fraud_status = midtransRes.fraud_status;
-
-        let newStatus = trx.status;
-        if (transaction_status === "capture") {
-          if (fraud_status === "accept") newStatus = "Success";
-        } else if (transaction_status === "settlement") {
-          newStatus = "Success";
-        } else if (["cancel", "deny", "expire"].includes(transaction_status)) {
-          newStatus = "Cancelled";
-        }
-
-        if (newStatus !== trx.status) {
-          const nowFormatted = new Date().toISOString().slice(0, 19).replace("T", " ");
-          await connection.query("UPDATE transaksi SET status = ? WHERE kode_transaksi = ?", [
-            newStatus,
-            order_id,
-          ]);
-          await connection.query(
-            "UPDATE pembayaran p JOIN transaksi t ON p.id_pembayaran = t.id_pembayaran SET p.waktu_pembayaran = ? WHERE t.kode_transaksi = ?",
-            [nowFormatted, order_id]
-          );
-
-          // Kembalikan stok jika batal
-          if (newStatus === "Cancelled" && trx.id_detail_produk) {
-            await connection.query(
-              "UPDATE detail_produk SET stok = stok + 1 WHERE id_detail_produk = ?",
-              [trx.id_detail_produk]
-            );
-          }
-
-          trx.status = newStatus;
-        }
-      } catch (midtransErr) {
-        // Transaksi belum dibayar atau belum masuk Core API Midtrans
-        console.log(`[GET /api/payment] Status sync for ${order_id}:`, midtransErr.message);
-      }
-    }
+    const trx = synced.trx;
 
     return NextResponse.json({
       success: true,
-      order_id: trx.kode_transaksi,
-      status: trx.status,
+      order_id,
+      status: synced.status,
+      paid: synced.paid,
+      changed: synced.changed,
+      midtrans_status: synced.midtrans_status,
+      has_proof: synced.has_proof,
+      waiting_review: synced.waiting_review,
+      within_window: synced.within_window,
+      id_user: trx.id_user ?? null,
       nama_produk: trx.nama_produk,
       harga: trx.harga,
-      waktu_pembayaran: trx.waktu_pembayaran,
+      waktu_pembayaran: trx.created_sql,
+      payment_window_minutes: 60,
     });
   } catch (error) {
     console.error("[GET /api/payment] Error:", error.message);

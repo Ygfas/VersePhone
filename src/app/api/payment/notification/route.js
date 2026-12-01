@@ -1,8 +1,22 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getMidtransConfig } from "@/lib/midtrans";
+import { syncTransaction } from "@/lib/payment-sync";
 import crypto from "crypto";
 
+export const dynamic = "force-dynamic";
+
+/**
+ * Webhook Midtrans.
+ *
+ * Endpoint ini hanya memverifikasi signature lalu menyerahkan perubahan status
+ * ke `syncTransaction`, sehingga hasilnya selalu sama dengan pengecekan manual
+ * dari aplikasi (tidak ada dua logika status yang bisa berbeda).
+ *
+ * Catatan: di lingkungan lokal (localhost) Midtrans tidak bisa memanggil
+ * endpoint ini. Karena itu sinkronisasi TIDAK boleh bergantung pada webhook —
+ * aplikasi memanggil GET /api/payment dan POST /api/payment/sync.
+ */
 export async function POST(req) {
   const connection = await pool.getConnection();
 
@@ -10,20 +24,13 @@ export async function POST(req) {
     const notification = await req.json();
     console.log("[Midtrans Webhook] Notification received:", notification);
 
-    const {
-      order_id,
-      status_code,
-      gross_amount,
-      signature_key,
-      transaction_status,
-      fraud_status,
-    } = notification;
+    const { order_id, status_code, gross_amount, signature_key } = notification;
 
     if (!order_id || !status_code || !gross_amount || !signature_key) {
       return NextResponse.json({ error: "Invalid notification payload." }, { status: 400 });
     }
 
-    // 1. Validasi signature Midtrans (SHA512: order_id + status_code + gross_amount + serverKey)
+    // Signature Midtrans: SHA512(order_id + status_code + gross_amount + serverKey)
     const { serverKey } = getMidtransConfig();
     const expectedSignature = crypto
       .createHash("sha512")
@@ -35,64 +42,25 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid signature." }, { status: 403 });
     }
 
-    // 2. Tentukan status baru
-    let newStatus = "Pending";
-    if (transaction_status === "capture") {
-      if (fraud_status === "challenge") {
-        newStatus = "Pending";
-      } else if (fraud_status === "accept") {
-        newStatus = "Success";
-      }
-    } else if (transaction_status === "settlement") {
-      newStatus = "Success";
-    } else if (["cancel", "deny", "expire"].includes(transaction_status)) {
-      newStatus = "Cancelled";
-    } else if (transaction_status === "pending") {
-      newStatus = "Pending";
+    const result = await syncTransaction(connection, order_id);
+
+    if (!result.found) {
+      console.warn(`[Midtrans Webhook] Transaksi ${order_id} tidak ada di database.`);
+      return NextResponse.json({ message: "Transaction not found.", order_id }, { status: 200 });
     }
 
-    // 3. Ambil data transaksi saat ini
-    const [rows] = await connection.query(
-      `SELECT t.id_transaksi, t.status, t.id_detail_produk, t.id_pembayaran 
-       FROM transaksi t 
-       WHERE t.kode_transaksi = ? 
-       LIMIT 1`,
-      [order_id]
+    console.log(
+      `[Midtrans Webhook] ${order_id}: ${result.status} (midtrans=${
+        result.midtrans_status || notification.transaction_status
+      }, changed=${result.changed})`
     );
 
-    if (rows.length === 0) {
-      console.warn(`[Midtrans Webhook] Transaksi ${order_id} tidak ditemukan di database.`);
-      return NextResponse.json({ message: "Transaction not found." }, { status: 404 });
-    }
-
-    const currentTrx = rows[0];
-
-    // 4. Update status jika berubah
-    if (currentTrx.status !== newStatus) {
-      const nowFormatted = new Date().toISOString().slice(0, 19).replace("T", " ");
-
-      await connection.query(
-        "UPDATE transaksi SET status = ? WHERE kode_transaksi = ?",
-        [newStatus, order_id]
-      );
-
-      await connection.query(
-        "UPDATE pembayaran SET waktu_pembayaran = ? WHERE id_pembayaran = ?",
-        [nowFormatted, currentTrx.id_pembayaran]
-      );
-
-      // Kembalikan stok jika transaksi dibatalkan atau kadaluarsa
-      if (newStatus === "Cancelled" && currentTrx.id_detail_produk) {
-        await connection.query(
-          "UPDATE detail_produk SET stok = stok + 1 WHERE id_detail_produk = ?",
-          [currentTrx.id_detail_produk]
-        );
-      }
-
-      console.log(`[Midtrans Webhook] Transaksi ${order_id} berhasil diupdate: ${currentTrx.status} -> ${newStatus}`);
-    }
-
-    return NextResponse.json({ status: "OK", order_id, new_status: newStatus });
+    return NextResponse.json({
+      status: "OK",
+      order_id,
+      new_status: result.status,
+      changed: result.changed,
+    });
   } catch (error) {
     console.error("[Midtrans Webhook] Error:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });

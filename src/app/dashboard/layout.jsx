@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingCart,
+  CreditCard,
   X,
   Check,
   LogOut,
@@ -21,6 +22,7 @@ import "../globals.css";
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/invoice", label: "Invoice", icon: FileText },
+  { href: "/dashboard/pembayaran", label: "Pembayaran", icon: CreditCard },
   { href: "/dashboard/produk", label: "Produk", icon: Package },
   { href: "/dashboard/artikel", label: "Artikel", icon: Newspaper },
   { href: "/dashboard/laporan", label: "Laporan", icon: BarChart3 },
