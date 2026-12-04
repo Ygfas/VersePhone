@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
 
-export async function GET() {
+export async function GET(req) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
   try {
     const [rows] = await pool.query(`
       SELECT p.nama, d.stok 
@@ -10,7 +14,7 @@ export async function GET() {
       ORDER BY p.id_produk
     `);
     return NextResponse.json(rows);
-  } catch (e) {
+  } catch {
     return NextResponse.json([], { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers"; // Ditambahkan untuk mengatur session cookie
+import { signAuthToken } from "@/lib/admin-auth";
 
 export async function POST(request) {
   try {
@@ -70,10 +71,13 @@ export async function POST(request) {
       path: "/",
     });
 
+    const token = signAuthToken(userData);
+
     return NextResponse.json(
       {
         role: (user.role || 'user').toLowerCase(),
         user: userData, // Mengembalikan data user ke client untuk update state UI profil
+        token,
         message: "Login berhasil!",
       },
       { status: 200 }

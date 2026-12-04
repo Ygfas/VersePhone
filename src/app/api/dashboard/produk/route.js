@@ -1,58 +1,154 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
+import { logAdminAudit } from "@/lib/db-init";
+import { escapeLike, toIdr } from "@/lib/dashboard-helpers";
+
+export const dynamic = "force-dynamic";
+
+const SORT_MAP = {
+  newest: "p.id_produk DESC",
+  oldest: "p.id_produk ASC",
+  name_asc: "p.nama ASC, p.id_produk ASC",
+  name_desc: "p.nama DESC, p.id_produk DESC",
+  price_asc: "d.harga ASC, p.id_produk ASC",
+  price_desc: "d.harga DESC, p.id_produk DESC",
+  stock_asc: "d.stok ASC, p.id_produk ASC",
+  stock_desc: "d.stok DESC, p.id_produk DESC",
+};
 
 export async function GET(req) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q") || "";
+  const q = (searchParams.get("q") || "").trim();
+  const sortKey = searchParams.get("sort") || "newest";
+  const stockFilter = searchParams.get("stock") || "all"; // all | low | out
+  const paginated = searchParams.get("paginated") === "1";
+  const compact = searchParams.get("compact") === "1";
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
+  const offset = (page - 1) * limit;
+
   try {
-    // PERBAIKAN: Gunakan backtick untuk kolom berspasi dan alias ("as") ke versi underscore
+    const conditions = [];
+    const params = [];
+
+    if (q) {
+      const like = `%${escapeLike(q)}%`;
+      conditions.push("(p.nama LIKE ? ESCAPE '\\\\' OR p.jenis LIKE ? ESCAPE '\\\\' OR d.SOC LIKE ? ESCAPE '\\\\')");
+      params.push(like, like, like);
+    }
+
+    if (stockFilter === "low") {
+      conditions.push("d.stok > 0 AND d.stok < 10");
+    } else if (stockFilter === "out") {
+      conditions.push("d.stok <= 0");
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const orderBy = SORT_MAP[sortKey] || SORT_MAP.newest;
+
+    const imageSelect = compact
+      ? "NULL as gambar, CASE WHEN p.gambar IS NOT NULL AND LENGTH(p.gambar) > 0 THEN 1 ELSE 0 END as has_image"
+      : "TO_BASE64(p.gambar) as gambar";
+
     let sql = `
       SELECT p.id_produk, p.nama, d.harga, d.stok, d.id_detail_produk,
-             TO_BASE64(p.gambar) as gambar,
+             ${imageSelect},
              p.jenis, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
-             d.\`main camera\` as main_camera, 
-             d.\`selfie camera\` as selfie_camera, 
+             d.\`main camera\` as main_camera,
+             d.\`selfie camera\` as selfie_camera,
              d.battery, d.charging, d.os
       FROM produk p
       LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+      ${whereClause}
+      ORDER BY ${orderBy}
     `;
-    const params = [];
-    if (q) {
-      sql += " WHERE p.nama LIKE ? OR d.jenis LIKE ?";
-      params.push(`%${q}%`, `%${q}%`);
+
+    if (paginated) {
+      const [countRows] = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM produk p
+         LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+         ${whereClause}`,
+        params
+      );
+      const total = Number(countRows[0]?.total || 0);
+
+      sql += " LIMIT ? OFFSET ?";
+      const [rows] = await pool.query(sql, [...params, limit, offset]);
+
+      const items = rows.map((r) => ({
+        ...r,
+        hargaIdr: toIdr(r.harga),
+        imageUrl: r.has_image || r.gambar ? `/api/product/image/${r.id_produk}` : null,
+      }));
+
+      return NextResponse.json({
+        items,
+        total,
+        page,
+        limit,
+        hasMore: offset + items.length < total,
+      });
     }
-    sql += " ORDER BY p.id_produk DESC";
+
     const [rows] = await pool.query(sql, params);
     return NextResponse.json(rows);
   } catch (e) {
-    console.error("GET Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error("GET /api/dashboard/produk Error:", e.message);
+    return NextResponse.json({ error: "Gagal memuat daftar produk." }, { status: 500 });
   }
 }
 
+const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32"]);
+
 export async function POST(req) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
   const connection = await pool.getConnection();
   try {
     const fd = await req.formData();
-    // ... (pengambilan variabel dari fd.get() tetap sama) ...
-    const nama = fd.get("nama");
-    const harga = fd.get("harga");
-    const stok = fd.get("stok");
-    const jenis = fd.get("jenis");
-    const RAM = fd.get("RAM");
-    const ROM = fd.get("ROM");
-    const SOC = fd.get("SOC");
-    const jaringan = fd.get("jaringan");
-    const warna = fd.get("warna");
-    const main_camera = fd.get("main_camera");
-    const selfie_camera = fd.get("selfie_camera");
-    const battery = fd.get("battery");
-    const charging = fd.get("charging");
-    const os = fd.get("os");
+    const nama = String(fd.get("nama") || "").trim();
+    const jenis = String(fd.get("jenis") || "").trim();
+    const hargaNum = Number(fd.get("harga"));
+    const stokNum = parseInt(String(fd.get("stok") ?? "0"), 10);
+    const RAM = String(fd.get("RAM") || "8").trim();
+    const ROM = String(fd.get("ROM") || "256 GB").trim();
+    const SOC = String(fd.get("SOC") || "-").trim();
+    const jaringan = String(fd.get("jaringan") || "5G").trim();
+    const warna = String(fd.get("warna") || "Hitam").trim();
+    const main_camera = String(fd.get("main_camera") || "-").trim();
+    const selfie_camera = String(fd.get("selfie_camera") || "-").trim();
+    const battery = String(fd.get("battery") || "-").trim();
+    const charging = String(fd.get("charging") || "-").trim();
+    const os = String(fd.get("os") || "Android").trim();
     const gambarFile = fd.get("gambar");
 
-    let gambarBuffer = null;
-    if (gambarFile && gambarFile.size > 0) {
+    if (nama.length < 2) {
+      return NextResponse.json({ error: "Nama brand minimal 2 karakter." }, { status: 400 });
+    }
+    if (!Number.isFinite(hargaNum) || hargaNum <= 0) {
+      return NextResponse.json({ error: "Harga harus lebih besar dari 0." }, { status: 400 });
+    }
+    if (!Number.isInteger(stokNum) || stokNum < 0) {
+      return NextResponse.json({ error: "Stok harus bilangan bulat 0 atau lebih." }, { status: 400 });
+    }
+    if (!ALLOWED_RAM.has(RAM)) {
+      return NextResponse.json(
+        { error: "Pilihan RAM tidak valid (gunakan 3, 4, 6, 8, 12, 16, atau 32)." },
+        { status: 400 }
+      );
+    }
+
+    let gambarBuffer = Buffer.alloc(0);
+    if (gambarFile && typeof gambarFile.arrayBuffer === "function" && gambarFile.size > 0) {
+      if (gambarFile.size > 5 * 1024 * 1024) {
+        return NextResponse.json({ error: "Ukuran gambar maksimal 5 MB." }, { status: 400 });
+      }
       gambarBuffer = Buffer.from(await gambarFile.arrayBuffer());
     }
 
@@ -60,23 +156,30 @@ export async function POST(req) {
 
     const [produkResult] = await connection.query(
       "INSERT INTO produk (nama, jenis, gambar) VALUES (?, ?, ?)",
-      [nama, jenis, gambarBuffer]
+      [nama, jenis || nama, gambarBuffer]
     );
     const id_produk = produkResult.insertId;
 
-    // PERBAIKAN: Gunakan backtick pada saat INSERT
     await connection.query(
       `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok || 0, main_camera, selfie_camera, battery, charging, os]
+      [id_produk, RAM, ROM, SOC, jaringan, warna, hargaNum, stokNum, main_camera, selfie_camera, battery, charging, os]
     );
 
+    await logAdminAudit(connection, {
+      actor: auth.user,
+      action: "CREATE_PRODUCT",
+      entity: "produk",
+      entityId: id_produk,
+      detail: `${nama} ${jenis || ""} (Stok: ${stokNum}, Harga: ${hargaNum} jt)`,
+    });
+
     await connection.commit();
-    return NextResponse.json({ success: true }, { status: 201 });
+    return NextResponse.json({ success: true, id_produk }, { status: 201 });
   } catch (e) {
     await connection.rollback();
-    console.error("POST Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error("POST /api/dashboard/produk Error:", e.message);
+    return NextResponse.json({ error: e.message || "Gagal menambah produk." }, { status: 500 });
   } finally {
     connection.release();
   }

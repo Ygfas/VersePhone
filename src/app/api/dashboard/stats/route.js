@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
 
-export async function GET() {
+export async function GET(req) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
   try {
     const [[t], [p], [u], [a]] = await Promise.all([
       pool.query("SELECT COUNT(*) as c FROM transaksi"),

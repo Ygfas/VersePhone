@@ -1,23 +1,16 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getSessionUser } from "@/lib/admin-auth";
 
-export async function GET() {
+export async function GET(req) {
   try {
-    const cookieStore = await cookies();
-    const session = cookieStore.get("user_session");
+    const userData = await getSessionUser(req);
 
-    if (!session) {
+    if (!userData) {
       return NextResponse.json({ user: null }, { status: 401 });
     }
 
-    // Mengubah string JSON di cookie kembali menjadi objek
-    const userData = JSON.parse(session.value);
-    if (userData && userData.role) {
-      userData.role = userData.role.toLowerCase();
-    }
-    
     return NextResponse.json({ user: userData }, { status: 200 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ user: null }, { status: 500 });
   }
 }

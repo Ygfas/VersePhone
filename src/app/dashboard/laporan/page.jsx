@@ -48,17 +48,21 @@ export default function LaporanPage() {
     window.print();
   };
 
-  const total = data.reduce((acc, r) => acc + (parseFloat(r.harga) || 0), 0);
-  const paidCount = data.filter((r) => r.status === "Success" || r.status === "Paid").length;
+  const paidStatuses = new Set(["Process", "Shipped", "Delivered", "Success"]);
+  const total = data.reduce(
+    (acc, r) => acc + (paidStatuses.has(r.status) ? (parseFloat(r.harga) || 0) : 0),
+    0
+  );
+  const paidCount = data.filter((r) => paidStatuses.has(r.status)).length;
 
   return (
     <div className="space-y-4">
       {/* Header Laporan Khusus Print (Disembunyikan di layar, muncul saat di-print) */}
       <div className="hidden print:block mb-8 text-center">
-        <h1 className="text-2xl font-bold text-gray-900">Laporan Penjualan TechStore</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Laporan Penjualan VersePhone</h1>
         <p className="text-gray-500 mt-2">
           {range.from && range.to
-            ? `Periode: ${new Date(range.from).toLocaleDateString('id-ID')} — ${new Date(range.to).toLocaleDateString('id-ID')}`
+            ? `Periode: ${new Date(range.from).toLocaleDateString('id-ID')} s/d ${new Date(range.to).toLocaleDateString('id-ID')}`
             : "Semua Periode"}
         </p>
       </div>

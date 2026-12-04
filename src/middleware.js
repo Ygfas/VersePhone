@@ -4,6 +4,30 @@ export function middleware(request) {
   // 1. Ambil path/URL yang sedang dicoba diakses oleh user
   const path = request.nextUrl.pathname;
 
+  // CORS untuk Expo Web lokal (localhost / 127.0.0.1) ke /api/*
+  if (path.startsWith('/api')) {
+    const origin = request.headers.get('origin') || '';
+    const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+    if (request.method === 'OPTIONS') {
+      const preflight = new NextResponse(null, { status: 204 });
+      if (isLocalOrigin) {
+        preflight.headers.set('Access-Control-Allow-Origin', origin);
+        preflight.headers.set('Access-Control-Allow-Credentials', 'true');
+        preflight.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        preflight.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      }
+      return preflight;
+    }
+    const res = NextResponse.next();
+    if (isLocalOrigin) {
+      res.headers.set('Access-Control-Allow-Origin', origin);
+      res.headers.set('Access-Control-Allow-Credentials', 'true');
+      res.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    return res;
+  }
+
   // 2. Ambil data sesi (cookie) dari browser
   const sessionCookie = request.cookies.get('user_session')?.value;
 
@@ -54,6 +78,7 @@ export function middleware(request) {
 export const config = {
   // matcher: Memfilter agar middleware tidak dijalankan di file gambar, css, atau api internal
   matcher: [
+    '/api/:path*',
     '/dashboard/:path*', 
     '/login', 
     '/register'

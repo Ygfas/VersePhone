@@ -180,7 +180,7 @@ export default function DashboardLayout({ children }) {
                 n.href === "/dashboard" ? pathname === n.href : pathname.startsWith(n.href)
               )?.label ?? "Dashboard"}
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">VeersePhone Management</p>
+            <p className="text-xs text-gray-400 mt-0.5">VersePhone Management</p>
           </div>
           
           <div className="flex items-center gap-4">

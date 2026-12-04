@@ -36,10 +36,10 @@ export default function OverviewPage() {
 
   const statCards = stats
     ? [
-        { label: "Total Transaksi", value: stats.totalTransaksi, icon: ShoppingCart, change: "+12%" },
-        { label: "Produk Tersedia", value: stats.totalProduk, icon: Package, change: "stabil" },
-        { label: "Total Pengguna", value: stats.totalUser, icon: Users, change: "+3%" },
-        { label: "Total Artikel", value: stats.totalArtikel, icon: TrendingUp, change: "baru" },
+        { label: "Total Transaksi", value: stats.totalTransaksi, icon: ShoppingCart },
+        { label: "Produk Tersedia", value: stats.totalProduk, icon: Package },
+        { label: "Total Pengguna", value: stats.totalUser, icon: Users },
+        { label: "Total Artikel", value: stats.totalArtikel, icon: TrendingUp },
       ]
     : [];
 
@@ -55,15 +55,13 @@ export default function OverviewPage() {
     <div className="space-y-6">
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map(({ label, value, icon: Icon, change }) => (
+        {statCards.map(({ label, value, icon: Icon }) => (
           <div key={label} className="bg-white rounded-xl p-5 border border-gray-100">
             <div className="flex items-center justify-between mb-3">
               <div className="w-9 h-9 rounded-lg bg-gray-50 flex items-center justify-center">
                 <Icon size={17} className="text-gray-600" />
               </div>
-              <span className="text-xs font-medium text-green-600 flex items-center gap-0.5">
-                {change} <ArrowUpRight size={11} />
-              </span>
+              <ArrowUpRight size={14} className="text-gray-300" />
             </div>
             <p className="text-2xl font-bold text-gray-900">{value ?? 0}</p>
             <p className="text-xs text-gray-400 mt-0.5">{label}</p>
