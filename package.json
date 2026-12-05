@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:all": "start \"\" /b \"%LOCALAPPDATA%\\ngrok\\ngrok.exe\" http 3000 --url=emotion-tameness-cringe.ngrok-free.dev & next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

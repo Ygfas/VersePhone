@@ -1,93 +1,59 @@
 // app/api/auth/google/route.js
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
-import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
+import { signAuthToken } from "@/lib/admin-auth";
+import { peekState, saveState } from "@/lib/google-oauth-state";
 
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_WEB_CLIENT_ID ||
+  "56321620017-eejcdjdqm6i4ln0jlf7pc4ecmlrj8hf1.apps.googleusercontent.com";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
-    let { idToken, code } = body;
-
-    if (!idToken && !code) {
-      return NextResponse.json(
-        { message: "Google ID token atau code wajib dikirim!" },
-        { status: 400 }
-      );
-    }
-
-    if (!GOOGLE_CLIENT_ID) {
-      console.error("GOOGLE_CLIENT_ID tidak dikonfigurasi di server");
-      return NextResponse.json(
-        { message: "Konfigurasi Google Auth belum lengkap di server." },
-        { status: 500 }
-      );
-    }
-
-    const client = new OAuth2Client(
-      GOOGLE_CLIENT_ID,
-      process.env.GOOGLE_CLIENT_SECRET,
-      "postmessage"
-    );
-
-    if (code && !idToken) {
-      const { tokens } = await client.getToken(code);
-      idToken = tokens.id_token;
-    }
+    const { idToken, state } = await request.json();
 
     if (!idToken) {
       return NextResponse.json(
-        { message: "Gagal mendapatkan ID token dari Google." },
+        { message: "Google ID token wajib dikirim!" },
         { status: 400 }
       );
     }
 
-    // Verifikasi ID token dengan Google
+    // Verifikasi tanda tangan id_token dengan kunci publik Google (tanpa secret).
+    const client = new OAuth2Client(GOOGLE_CLIENT_ID);
     const ticket = await client.verifyIdToken({
       idToken,
       audience: GOOGLE_CLIENT_ID,
     });
 
     const payload = ticket.getPayload();
-    const { sub: googleId, email, name, picture, email_verified } = payload;
+    const { email, name, email_verified } = payload;
 
-    if (!email_verified) {
+    if (!email || !email_verified) {
       return NextResponse.json(
         { message: "Email Google belum diverifikasi." },
         { status: 400 }
       );
     }
 
-    // Cek apakah user sudah ada berdasarkan email atau google_id
-    const [users] = await pool.query(
-      "SELECT * FROM user WHERE email = ? OR google_id = ?",
-      [email.toLowerCase(), googleId]
-    );
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Tabel user tidak punya kolom google_id, jadi akun dicocokkan lewat email.
+    const [users] = await pool.query("SELECT * FROM user WHERE email = ?", [cleanEmail]);
 
     let user;
     if (users.length > 0) {
       user = users[0];
-      // Update google_id jika belum ada (link akun existing)
-      if (!user.google_id) {
-        await pool.query("UPDATE user SET google_id = ? WHERE id_user = ?", [
-          googleId,
-          user.id_user,
-        ]);
-        user.google_id = googleId;
-      }
     } else {
-      // Buat user baru dari Google
-      const cleanEmail = email.trim().toLowerCase();
-      const cleanUsername = name
-        .replace(/\s+/g, "")
-        .toLowerCase()
-        .substring(0, 50);
+      const baseName =
+        (name || cleanEmail.split("@")[0])
+          .replace(/[^a-zA-Z0-9]/g, "")
+          .toLowerCase()
+          .substring(0, 40) || "pengguna";
 
-      // Cek username unik, tambahkan suffix jika perlu
-      let finalUsername = cleanUsername;
+      let finalUsername = baseName;
       let counter = 1;
       while (true) {
         const [existing] = await pool.query(
@@ -95,21 +61,19 @@ export async function POST(request) {
           [finalUsername]
         );
         if (existing.length === 0) break;
-        finalUsername = `${cleanUsername}${counter}`;
-        counter++;
+        finalUsername = `${baseName}${counter}`;
+        counter += 1;
       }
 
       const [result] = await pool.query(
-        `INSERT INTO user (username, password, no_hp, email, role, google_id, foto_profil)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO user (username, password, no_hp, email, role)
+         VALUES (?, ?, ?, ?, ?)`,
         [
           finalUsername,
-          "", // password kosong untuk akun Google-only
-          "", // no_hp kosong
+          "", // akun Google belum punya password lokal
+          "",
           cleanEmail,
           "user",
-          googleId,
-          picture || null,
         ]
       );
 
@@ -118,33 +82,39 @@ export async function POST(request) {
         username: finalUsername,
         email: cleanEmail,
         role: "user",
-        google_id: googleId,
-        foto_profil: picture,
       };
     }
 
-    // Buat session cookie
     const userData = {
       id_user: user.id_user,
       username: user.username,
       email: user.email,
-      role: (user.role || 'user').toLowerCase(),
-      foto_profil: user.foto_profil,
+      role: String(user.role || "user").toLowerCase(),
     };
 
+    // Cookie untuk klien web (React Native memakai token Bearer di bawah).
     const cookieStore = await cookies();
     cookieStore.set("user_session", JSON.stringify(userData), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30, // 30 hari
+      maxAge: 60 * 60 * 24 * 30,
       path: "/",
     });
 
+    const token = signAuthToken(userData);
+
+    // Simpan sesi untuk aplikasi mobile; diambil lewat
+    // GET /api/auth/google/session?state=...
+    const pending = peekState(state);
+    saveState(state, { user: userData, token });
+
     return NextResponse.json(
       {
-        role: (user.role || 'user').toLowerCase(),
+        role: userData.role,
         user: userData,
+        token,
+        redirect: pending?.redirect || null,
         message: "Login dengan Google berhasil!",
       },
       { status: 200 }

@@ -1,67 +1,63 @@
 // app/api/auth/google-callback/route.js
 import { NextResponse } from "next/server";
-import { OAuth2Client } from "google-auth-library";
 
-const client = new OAuth2Client(
-  process.env.GOOGLE_CLIENT_ID || "56321620017-urs0kl8hr0lghilh2h6sie3o51s3pijv.apps.googleusercontent.com",
-  process.env.GOOGLE_CLIENT_SECRET
-);
+// Google mengirim id_token di fragment URL (#id_token=...), yang tidak pernah
+// sampai ke server. Halaman ini membacanya di browser, mengirim ke
+// /api/auth/google untuk diverifikasi + disimpan ke DB, lalu kembali ke app.
+export async function GET() {
+  const html = `<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login Google</title>
+    <style>
+      body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #F8FAFC; color: #0F172A; text-align: center; padding: 48px 24px; }
+      h2 { color: #2196F3; }
+      p { color: #475569; }
+    </style>
+  </head>
+  <body>
+    <h2 id="title">Memproses login Google...</h2>
+    <p id="message">Mohon tunggu sebentar.</p>
+    <script>
+      (async function () {
+        var title = document.getElementById("title");
+        var message = document.getElementById("message");
+        var params = new URLSearchParams(
+          (window.location.hash || "").substring(1) || (window.location.search || "").substring(1)
+        );
+        var idToken = params.get("id_token");
+        var state = params.get("state") || "";
 
-export async function GET(request) {
-  const { searchParams } = new URL(request.url);
-  const code = searchParams.get("code");
+        if (!idToken) {
+          title.textContent = "Login gagal";
+          message.textContent = params.get("error_description") || "Token Google tidak ditemukan.";
+          return;
+        }
 
-  if (!code) {
-    return NextResponse.redirect("com.versephone.app://oauth2redirect?error=NoCodeProvided");
-  }
+        try {
+          var res = await fetch("/api/auth/google", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken: idToken, state: state }),
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.message || data.error || "HTTP " + res.status);
 
-  try {
-    const host = request.headers.get("host") || "localhost:3000";
-    const protocol = request.headers.get("x-forwarded-proto") || "http";
-    const redirectUri = `${protocol}://${host}/api/auth/google-callback`;
+          title.textContent = "Login Google berhasil";
+          message.textContent = "Kembali ke aplikasi...";
+          if (data.redirect) window.location.href = data.redirect;
+        } catch (err) {
+          title.textContent = "Login gagal";
+          message.textContent = err.message;
+        }
+      })();
+    </script>
+  </body>
+</html>`;
 
-    const { tokens } = await client.getToken({
-      code,
-      redirect_uri: redirectUri,
-    });
-
-    const ticket = await client.verifyIdToken({
-      idToken: tokens.id_token,
-      audience: client._clientId,
-    });
-
-    const payload = ticket.getPayload();
-    const googleIdToken = tokens.id_token;
-    const email = payload.email;
-
-    // Tampilkan halaman HTML khusus yang mengirim token via postMessage ke React Native WebView dan menutup diri
-    const htmlResponse = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Login Berhasil</title>
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-        </head>
-        <body style="font-family: sans-serif; text-align: center; padding-top: 50px; background: #f8fafc;">
-          <h2 style="color: #2196F3;">Login Google Berhasil!</h2>
-          <p>Mengarahkan kembali ke aplikasi...</p>
-          <script>
-            const token = "${googleIdToken}";
-            const email = "${email}";
-            if (window.ReactNativeWebView) {
-              window.ReactNativeWebView.postMessage(JSON.stringify({ type: "GOOGLE_LOGIN_SUCCESS", token, email }));
-            }
-            // Fallback juga ke deep link scheme
-            window.location.href = "com.versephone.app://oauth2redirect?token=" + encodeURIComponent(token);
-          </script>
-        </body>
-      </html>
-    `;
-    return new NextResponse(htmlResponse, {
-      headers: { "Content-Type": "text/html" },
-    });
-  } catch (error) {
-    console.error("Google Callback Error:", error);
-    return NextResponse.redirect(`com.versephone.app://oauth2redirect?error=${encodeURIComponent(error.message)}`);
-  }
+  return new NextResponse(html, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
