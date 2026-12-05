@@ -61,6 +61,8 @@ export async function GET(req) {
         title: meta.title,
         body: `${r.nama} • ${rupiah.format(toIdr(r.harga))}`,
         detail: `Pesanan ${r.kode_transaksi}`,
+        orderCode: r.kode_transaksi,
+        orderId: r.id_transaksi,
         timestamp: r.waktu_pembayaran || null,
         isRead: readSet.has(key),
         target: { route: "/history" },
