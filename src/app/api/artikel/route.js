@@ -4,16 +4,18 @@ import pool from "@/lib/db";
 
 export async function GET() {
   try {
-    const [rows] = await pool.query("SELECT * FROM artikel");
+    // Jangan kirim BLOB gambar sebagai base64: payload >1 MB bikin HP timeout
+    // ("Fetch request has been canceled"). Klien ambil /api/artikel/image/[id].
+    const [rows] = await pool.query(
+      `SELECT id_artikel, judul, konten, sumber,
+        CASE WHEN gambar_artikel IS NOT NULL AND LENGTH(gambar_artikel) > 0
+             THEN 1 ELSE 0 END AS has_image
+       FROM artikel`
+    );
 
-    // Jika gambar adalah BLOB, konversi ke Base64 agar bisa dirender di frontend
-    const formattedRows = rows.map((row) => ({
+    const formattedRows = rows.map(({ has_image, ...row }) => ({
       ...row,
-      gambar_artikel: row.gambar_artikel
-        ? `data:image/jpeg;base64,${Buffer.from(row.gambar_artikel).toString(
-            "base64"
-          )}`
-        : null,
+      gambar_artikel: has_image ? `/api/artikel/image/${row.id_artikel}` : null,
     }));
 
     return NextResponse.json(formattedRows, { status: 200 });

@@ -4,10 +4,9 @@ import pool from "@/lib/db";
 
 export async function GET() {
   try {
-    // Ambil id, nama (untuk slug), dan jenis (untuk dropdown) dengan LEFT JOIN
-    // Ambil semua kolom produk dan detail seperti route detail (terhindar tebak nama kolom) + gambar base64
+    // Kolom gambar (BLOB) sengaja tidak diambil: gambar dilayani /api/product/image/[id].
     const [rows] = await pool.query(
-      `SELECT p.*, d.*, TO_BASE64(p.gambar) as gambar FROM produk p
+      `SELECT p.id_produk, p.nama, p.jenis, d.* FROM produk p
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk`
     );
 

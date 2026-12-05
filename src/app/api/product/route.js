@@ -4,7 +4,9 @@ import pool from "@/lib/db";
 export async function GET() {
   try {
     const [rows] = await pool.query(`
-      SELECT p.*, d.* 
+      SELECT p.id_produk, p.nama, p.jenis, d.*,
+        (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
+        (SELECT ROUND(AVG(rv.rating), 1) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS rating_average
       FROM produk p
       LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
     `);
