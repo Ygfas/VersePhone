@@ -4,15 +4,18 @@ import pool from "@/lib/db";
 export async function GET(request, { params }) {
   try {
     const { slug } = await params;
+    const idFallback = /^\d+$/.test(String(slug || "")) ? Number(slug) : -1;
 
     // Query perbaiki: fetch spesifikasi dari DB dengan join detail_produk.
-    // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok.
+    // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok,
+    // plus fallback id_produk untuk item wishlist lama yang tidak punya slug.
     const [rows] = await pool.query(
       `SELECT p.*, d.* FROM produk p
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-')) = ?
-          OR LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-')) = ?`,
-       [slug, slug]
+          OR LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-')) = ?
+          OR p.id_produk = ?`,
+       [slug, slug, idFallback]
     );
 
     if (rows.length === 0) {

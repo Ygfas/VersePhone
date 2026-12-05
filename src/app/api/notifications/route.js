@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import pool from "@/lib/db";
+import { getSessionUser } from "@/lib/admin-auth";
+import { ensureAdminTables } from "@/lib/db-init";
+import { toIdr } from "@/lib/dashboard-helpers";
+
+export const dynamic = "force-dynamic";
+
+// Notifikasi pembeli diturunkan langsung dari status transaksi, jadi selalu
+// ikut sinkron ketika admin mengubah status pesanan.
+const STATUS_META = {
+  Pending: { type: "order_pending", title: "Menunggu pembayaran" },
+  Success: { type: "order_paid", title: "Pembayaran berhasil" },
+  Process: { type: "order_process", title: "Pesanan sedang diproses" },
+  Shipped: { type: "order_shipped", title: "Pesanan dalam pengiriman" },
+  Delivered: { type: "order_delivered", title: "Pesanan telah diterima" },
+  Cancelled: { type: "order_cancelled", title: "Pesanan dibatalkan" },
+};
+
+export async function GET(req) {
+  const user = await getSessionUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  }
+
+  try {
+    await ensureAdminTables();
+
+    const [[trxRows], [readRows]] = await Promise.all([
+      pool.query(
+        `SELECT t.id_transaksi, t.kode_transaksi, t.status,
+                COALESCE(pr.jenis, pr.nama, 'Produk') AS nama,
+                dp.harga, pem.waktu_pembayaran
+         FROM transaksi t
+         LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+         LEFT JOIN produk pr ON dp.id_produk = pr.id_produk
+         LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
+         WHERE t.id_user = ?
+         ORDER BY t.id_transaksi DESC
+         LIMIT 50`,
+        [user.id_user]
+      ),
+      pool.query("SELECT notif_key FROM user_notification_reads WHERE id_user = ?", [user.id_user]),
+    ]);
+
+    const readSet = new Set(readRows.map((r) => r.notif_key));
+    const rupiah = new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+    });
+
+    const items = trxRows.map((r) => {
+      const status = STATUS_META[r.status] ? r.status : "Pending";
+      const meta = STATUS_META[status];
+      const key = `order:${r.id_transaksi}:${status.toLowerCase()}`;
+
+      return {
+        key,
+        type: meta.type,
+        title: meta.title,
+        body: `${r.nama} • ${rupiah.format(toIdr(r.harga))}`,
+        detail: `Pesanan ${r.kode_transaksi}`,
+        timestamp: r.waktu_pembayaran || null,
+        isRead: readSet.has(key),
+        target: { route: "/history" },
+      };
+    });
+
+    return NextResponse.json({
+      unreadCount: items.filter((n) => !n.isRead).length,
+      items,
+    });
+  } catch (e) {
+    console.error("GET /api/notifications Error:", e.message);
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
+}

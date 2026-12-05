@@ -43,6 +43,16 @@ export async function ensureAdminTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
 
+      // Status baca notifikasi sisi pembeli (sinkron lintas perangkat)
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_notification_reads (
+          id_user INT NOT NULL,
+          notif_key VARCHAR(120) NOT NULL,
+          read_at DATETIME NOT NULL,
+          PRIMARY KEY (id_user, notif_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+
       const [rows] = await pool.query("SELECT id FROM store_settings WHERE id = 1 LIMIT 1");
       if (rows.length === 0) {
         await pool.query(
