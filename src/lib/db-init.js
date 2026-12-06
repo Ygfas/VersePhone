@@ -64,6 +64,25 @@ export async function ensureAdminTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
 
+      // Metode bayar & jumlah unit per transaksi. Dulu hanya tersimpan sebagai
+      // JSON di pembayaran.bukti_pembayaran, jadi dashboard/riwayat pembeli
+      // tidak bisa menampilkannya tanpa menarik blob gambar.
+      await pool.query(
+        `ALTER TABLE transaksi
+           ADD COLUMN IF NOT EXISTS metode VARCHAR(20) NULL,
+           ADD COLUMN IF NOT EXISTS qty INT NOT NULL DEFAULT 1`
+      );
+
+      await pool
+        .query(
+          `UPDATE transaksi t
+             JOIN pembayaran p ON p.id_pembayaran = t.id_pembayaran
+              SET t.metode = LEFT(JSON_UNQUOTE(JSON_EXTRACT(p.bukti_pembayaran, '$.payment_type')), 20)
+            WHERE t.metode IS NULL
+              AND JSON_VALID(p.bukti_pembayaran)`
+        )
+        .catch((e) => console.warn("[db-init] backfill metode dilewati:", e.message));
+
       const [rows] = await pool.query("SELECT id FROM store_settings WHERE id = 1 LIMIT 1");
       if (rows.length === 0) {
         await pool.query(

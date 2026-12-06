@@ -28,7 +28,7 @@ export async function GET(req) {
 
     const [[trxRows], [readRows]] = await Promise.all([
       pool.query(
-        `SELECT t.id_transaksi, t.kode_transaksi, t.status,
+        `SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode,
                 COALESCE(pr.jenis, pr.nama, 'Produk') AS nama,
                 dp.harga, pem.waktu_pembayaran
          FROM transaksi t
@@ -63,6 +63,7 @@ export async function GET(req) {
         detail: `Pesanan ${r.kode_transaksi}`,
         orderCode: r.kode_transaksi,
         orderId: r.id_transaksi,
+        metode: r.metode || null,
         timestamp: r.waktu_pembayaran || null,
         isRead: readSet.has(key),
         target: { route: "/history" },

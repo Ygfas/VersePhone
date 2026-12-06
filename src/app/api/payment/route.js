@@ -119,6 +119,16 @@ export async function POST(req) {
       return NextResponse.json({ error: "Data checkout tidak lengkap." }, { status: 400 });
     }
 
+    // COD & e-wallet dibatasi Rp 5 juta (limit dari pemilik toko). Metode lain
+    // (transfer bank, kartu, gateway bebas) tidak dibatasi.
+    const LIMITED_METHODS = ["cod", "qris", "gopay"];
+    if (LIMITED_METHODS.includes(payment_type) && Number(price) > 5_000_000) {
+      return NextResponse.json(
+        { error: "Pembayaran COD dan e-wallet maksimal Rp 5.000.000. Pilih transfer bank atau kartu." },
+        { status: 400 }
+      );
+    }
+
     await connection.beginTransaction();
 
     // 1. Cek stok di detail_produk
@@ -264,6 +274,19 @@ export async function POST(req) {
         enabled_payments = ["gopay", "other_qris", "qris"];
       } else if (payment_type === "gopay") {
         enabled_payments = ["gopay"];
+      } else if (payment_type === "all" && Number(price) > 5_000_000) {
+        // Aturan pemilik toko: COD & e-wallet maksimal Rp 5 juta. Gateway
+        // "semua metode" tetap boleh, tapi tanpa channel e-wallet/QRIS.
+        enabled_payments = [
+          "bca_va",
+          "bni_va",
+          "bri_va",
+          "cimb_va",
+          "permata_va",
+          "other_va",
+          "echannel",
+          "credit_card",
+        ];
       } else if (payment_type === "bca") {
         enabled_payments = ["bca_va"];
       } else if (payment_type === "mandiri") {
@@ -363,11 +386,12 @@ export async function POST(req) {
       [nowFormatted, snapMeta]
     );
 
-    // Initial status: 'Pending' (atau 'Process' jika COD)
-    const initialStatus = payment_type === "cod" ? "Process" : "Pending";
+    // Semua pesanan baru Pending. COD tidak punya tenggat bayar; admin yang
+    // memindahkannya ke Process setelah barang diserahkan.
+    const initialStatus = "Pending";
     await connection.query(
-      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran) 
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty) 
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         validIdUser,
         order_id,
@@ -376,6 +400,8 @@ export async function POST(req) {
         formResult.insertId,
         validIdalamat,
         bayarResult.insertId,
+        payment_type || "all",
+        totalQty,
       ]
     );
 
@@ -388,6 +414,8 @@ export async function POST(req) {
         snapToken,
         redirectUrl,
         payment_type,
+        metode: payment_type || "all",
+        is_cod: payment_type === "cod",
         status: initialStatus,
       },
       { status: 201 }
@@ -433,6 +461,8 @@ export async function GET(req) {
       has_proof: synced.has_proof,
       waiting_review: synced.waiting_review,
       within_window: synced.within_window,
+      is_cod: synced.is_cod === true,
+      metode: trx.metode ?? null,
       id_user: trx.id_user ?? null,
       nama_produk: trx.nama_produk,
       harga: trx.harga,

@@ -11,6 +11,21 @@ const STATUS_COLORS = {
   Cancelled: "bg-red-50 text-red-700 border-red-200",
 };
 
+// Label metode bayar — nilainya id dari checkout (api/payment).
+const METODE_LABELS = {
+  all: "Midtrans",
+  qris: "QRIS",
+  gopay: "GoPay",
+  bca: "BCA",
+  mandiri: "Mandiri",
+  bri: "BRI",
+  credit_card: "Kartu",
+  cod: "COD",
+  manual: "Manual",
+};
+const metodeLabel = (m) => METODE_LABELS[String(m || "").toLowerCase()] || "Tidak tercatat";
+const isCod = (m) => String(m || "").toLowerCase() === "cod";
+
 export default function InvoicePage() {
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState("");
@@ -56,14 +71,32 @@ export default function InvoicePage() {
   };
 
   const handleStatusUpdate = async () => {
-    if (!editStatus) return;
-    await fetch(`/api/dashboard/invoice/${editStatus.id}`, {
+    if (!editStatus?.status) return;
+    const res = await fetch(`/api/dashboard/invoice/${editStatus.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: editStatus.status }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Gagal mengubah status.");
+      return;
+    }
     setEditStatus(null);
     load(query);
+  };
+
+  // Status yang boleh dipilih diambil dari server (allowedTransitions), bukan
+  // daftar mati — supaya Pending -> Process untuk COD benar-benar tersedia.
+  const openStatusEditor = async (row) => {
+    setEditStatus({ id: row.id_transaksi, status: "", options: [], loading: true });
+    try {
+      const detail = await fetch(`/api/dashboard/invoice/${row.id_transaksi}`).then((r) => r.json());
+      const options = Array.isArray(detail.allowedTransitions) ? detail.allowedTransitions : [];
+      setEditStatus({ id: row.id_transaksi, status: options[0] || "", options, loading: false });
+    } catch (_) {
+      setEditStatus({ id: row.id_transaksi, status: "", options: [], loading: false });
+    }
   };
 
   return (
@@ -103,7 +136,7 @@ export default function InvoicePage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50">
-                {["Kode", "Produk", "Pembeli", "Alamat", "Kontak", "Status", "Waktu", "Aksi"].map(
+                {["Kode", "Produk", "Pembeli", "Alamat", "Kontak", "Status", "Metode", "Waktu", "Aksi"].map(
                   (h) => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500">
                       {h}
@@ -115,13 +148,13 @@ export default function InvoicePage() {
             <tbody className="divide-y divide-gray-50">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-xs text-gray-400">
+                  <td colSpan={9} className="py-12 text-center text-xs text-gray-400">
                     Memuat data...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-xs text-gray-400">
+                  <td colSpan={9} className="py-12 text-center text-xs text-gray-400">
                     Tidak ada transaksi ditemukan
                   </td>
                 </tr>
@@ -146,6 +179,17 @@ export default function InvoicePage() {
                         {r.status}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full border font-medium ${
+                          isCod(r.metode)
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-gray-50 text-gray-600 border-gray-200"
+                        }`}
+                      >
+                        {metodeLabel(r.metode)}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
                       {r.waktu_pembayaran ? new Date(r.waktu_pembayaran).toLocaleDateString("id-ID") : "-"}
                     </td>
@@ -159,7 +203,7 @@ export default function InvoicePage() {
                           <Eye size={14} />
                         </button>
                         <button
-                          onClick={() => setEditStatus({ id: r.id_transaksi, status: r.status })}
+                          onClick={() => openStatusEditor(r)}
                           className="px-2 py-1 rounded-md text-xs text-gray-500 hover:bg-gray-100 transition-colors"
                         >
                           Edit
@@ -196,10 +240,12 @@ export default function InvoicePage() {
               {[
                 ["Kode Transaksi", selected.kode_transaksi],
                 ["Produk", selected.nama_produk],
+                ["Jumlah", `${selected.qty || 1} unit`],
                 ["Pembeli", `${selected.first_name} ${selected.user_name}`],
                 ["Alamat", selected.alamat],
                 ["Kontak", selected.no_tlp_or_email],
                 ["Status", selected.status],
+                ["Pembayaran", metodeLabel(selected.metode)],
                 ["Waktu Pembayaran", selected.waktu_pembayaran],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between">
@@ -209,6 +255,12 @@ export default function InvoicePage() {
                   </span>
                 </div>
               ))}
+              {isCod(selected.metode) && selected.status === "Pending" ? (
+                <p className="text-xs leading-relaxed text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  COD belum dibayar. Ubah ke <b>Process</b> saat barang disiapkan/diantar — tidak ada
+                  batas waktu bayar, uang ditagih tunai saat diterima.
+                </p>
+              ) : null}
               {selected.bukti_pembayaran && (
                 <div>
                   <p className="text-xs text-gray-400 mb-2">Bukti Pembayaran</p>
@@ -236,15 +288,28 @@ export default function InvoicePage() {
               </button>
             </div>
             <div className="px-6 py-4">
-              <select
-                value={editStatus.status}
-                onChange={(e) => setEditStatus({ ...editStatus, status: e.target.value })}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-gray-400"
-              >
-                {/* HANYA ADA 2 OPSI SEKARANG */}
-                <option value="Pending">Pending</option>
-                <option value="Success">Success</option>
-              </select>
+              {editStatus.loading ? (
+                <p className="text-xs text-gray-400">Memuat status yang tersedia...</p>
+              ) : editStatus.options.length === 0 ? (
+                <p className="text-xs text-gray-500">
+                  Tidak ada perubahan status yang tersedia untuk transaksi ini.
+                </p>
+              ) : (
+                <>
+                  <label className="text-xs text-gray-400">Status baru</label>
+                  <select
+                    value={editStatus.status}
+                    onChange={(e) => setEditStatus({ ...editStatus, status: e.target.value })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-gray-400 mt-1"
+                  >
+                    {editStatus.options.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
               <div className="flex gap-2 mt-4">
                 <button
                   onClick={() => setEditStatus(null)}
@@ -254,7 +319,8 @@ export default function InvoicePage() {
                 </button>
                 <button
                   onClick={handleStatusUpdate}
-                  className="flex-1 py-2.5 bg-gray-900 text-white rounded-lg text-sm hover:bg-gray-800"
+                  disabled={editStatus.loading || !editStatus.status}
+                  className="flex-1 py-2.5 bg-gray-900 text-white rounded-lg text-sm hover:bg-gray-800 disabled:opacity-40"
                 >
                   Simpan
                 </button>

@@ -19,6 +19,7 @@ export async function GET(req) {
         t.id_user,
         t.kode_transaksi,
         t.status,
+        t.metode,
         t.id_detail_produk,
         p.id_produk,
         p.nama as brand_produk,
@@ -27,6 +28,7 @@ export async function GET(req) {
         dp.ROM,
         dp.warna,
         dp.harga,
+        t.qty,
         f.first_name,
         f.user_name,
         f.alamat,
@@ -82,9 +84,10 @@ export async function GET(req) {
       // Epoch di kode transaksi dipakai lebih dulu supaya baris lama yang
       // tersimpan dalam UTC tetap tampil di jam yang benar.
       let formattedDate = "-";
+      const createdMs = orderCreatedAtMs(r.kode_transaksi, r.waktu_sql || null);
       if (r.waktu_sql || r.kode_transaksi) {
         try {
-          const ms = orderCreatedAtMs(r.kode_transaksi, r.waktu_sql);
+          const ms = createdMs;
           if (Number.isFinite(ms)) {
             formattedDate = new Intl.DateTimeFormat("id-ID", {
               timeZone: "Asia/Jakarta",
@@ -115,7 +118,9 @@ export async function GET(req) {
         ram: r.RAM ? `${r.RAM} GB` : null,
         rom: r.ROM,
         color: r.warna,
-        qty: 1,
+        qty: Number(r.qty) || 1,
+        metode: r.metode || null,
+        createdAtMs: Number.isFinite(createdMs) ? createdMs : null,
         price: numericPrice,
         priceFormatted: `Rp ${numericPrice.toLocaleString("id-ID")}`,
         date: formattedDate,

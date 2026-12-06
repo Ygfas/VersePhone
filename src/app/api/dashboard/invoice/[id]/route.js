@@ -26,6 +26,7 @@ export async function GET(req, { params }) {
     const [rows] = await pool.query(
       `SELECT
          t.id_transaksi, t.id_user, t.kode_transaksi, t.status, t.id_detail_produk,
+         t.metode, t.qty,
          p.id_produk, p.nama AS brand_produk, COALESCE(p.jenis, p.nama) AS nama_produk,
          dp.RAM, dp.ROM, dp.SOC, dp.warna, dp.harga, dp.stok,
          f.first_name, f.user_name, f.alamat, f.no_tlp_or_email,
@@ -85,6 +86,8 @@ export async function GET(req, { params }) {
         kontak: r.no_tlp_or_email || "-",
       },
       pembayaran: {
+        metode: r.metode || null,
+        qty: Number(r.qty) || 1,
         waktu_pembayaran: r.waktu_pembayaran || "-",
         hasProof,
         buktiDataUri: proofBase64,
@@ -114,7 +117,7 @@ export async function PATCH(req, { params }) {
     await connection.beginTransaction();
 
     const [rows] = await connection.query(
-      "SELECT id_transaksi, kode_transaksi, status, id_detail_produk FROM transaksi WHERE id_transaksi = ? OR kode_transaksi = ? FOR UPDATE",
+      "SELECT id_transaksi, kode_transaksi, status, id_detail_produk, qty FROM transaksi WHERE id_transaksi = ? OR kode_transaksi = ? FOR UPDATE",
       [id, id]
     );
     if (rows.length === 0) {
@@ -145,19 +148,21 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    // Penyesuaian stok atomik saat keluar/masuk status Cancelled
+    // Penyesuaian stok atomik saat keluar/masuk status Cancelled.
+    // Pakai qty transaksi, bukan 1: checkout sekarang bisa multi-unit.
+    const orderQty = Math.max(1, Number(trx.qty) || 1);
     if (trx.id_detail_produk) {
       if (nextStatus === "Cancelled" && trx.status !== "Cancelled") {
         await connection.query(
-          "UPDATE detail_produk SET stok = stok + 1 WHERE id_detail_produk = ?",
-          [trx.id_detail_produk]
+          "UPDATE detail_produk SET stok = stok + ? WHERE id_detail_produk = ?",
+          [orderQty, trx.id_detail_produk]
         );
       } else if (nextStatus !== "Cancelled" && trx.status === "Cancelled") {
         const [stockRows] = await connection.query(
           "SELECT stok FROM detail_produk WHERE id_detail_produk = ? FOR UPDATE",
           [trx.id_detail_produk]
         );
-        if (stockRows.length > 0 && Number(stockRows[0].stok) < 1) {
+        if (stockRows.length > 0 && Number(stockRows[0].stok) < orderQty) {
           await connection.rollback();
           return NextResponse.json(
             { error: "Stok produk sudah habis sehingga pesanan tidak bisa diaktifkan kembali." },
@@ -165,8 +170,8 @@ export async function PATCH(req, { params }) {
           );
         }
         await connection.query(
-          "UPDATE detail_produk SET stok = GREATEST(0, stok - 1) WHERE id_detail_produk = ?",
-          [trx.id_detail_produk]
+          "UPDATE detail_produk SET stok = GREATEST(0, stok - ?) WHERE id_detail_produk = ?",
+          [orderQty, trx.id_detail_produk]
         );
       }
     }

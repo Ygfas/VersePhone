@@ -19,7 +19,7 @@ export async function GET(req) {
 
     const [[trxRows], [lowStockRows], [readRows]] = await Promise.all([
       pool.query(`
-        SELECT t.id_transaksi, t.kode_transaksi, t.status,
+        SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode,
                COALESCE(pr.jenis, pr.nama, 'Produk') as nama,
                dp.harga,
                pem.waktu_pembayaran,
@@ -72,8 +72,11 @@ export async function GET(req) {
         type: waitingReview ? "payment_review" : isPaid ? "order_paid" : "order_created",
         title: waitingReview
           ? `Bukti pembayaran menunggu review`
+          : r.metode === "cod" && r.status === "Pending"
+          ? `COD menunggu konfirmasi: ${r.kode_transaksi}`
           : `Pesanan ${r.status}: ${r.kode_transaksi}`,
         body: `${r.nama} (${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(toIdr(r.harga))})`,
+        metode: r.metode || null,
         timestamp: r.waktu_pembayaran || null,
         isRead: readSet.has(key),
         target: waitingReview

@@ -140,7 +140,7 @@ function isMidtransNotFound(error) {
 export async function syncTransaction(connection, orderId) {
   const [rows] = await connection.query(
     `SELECT t.id_transaksi, t.id_user, t.kode_transaksi, t.status,
-            t.id_detail_produk, t.id_pembayaran,
+            t.id_detail_produk, t.id_pembayaran, t.metode,
             DATE_FORMAT(pem.waktu_pembayaran, '%Y-%m-%d %H:%i:%s') AS created_sql,
             pem.bukti_pembayaran,
             dp.harga,
@@ -169,6 +169,7 @@ export async function syncTransaction(connection, orderId) {
   }
 
   const trx = rows[0];
+  const isCod = String(trx.metode || "") === "cod";
   const hasProof = isImageBlob(trx.bukti_pembayaran);
   const createdAtMs = orderCreatedAtMs(orderId, trx.created_sql);
   const withinWindow = Number.isFinite(createdAtMs)
@@ -183,9 +184,15 @@ export async function syncTransaction(connection, orderId) {
     midtrans_status: null,
     has_proof: hasProof,
     waiting_review: hasProof && !PAID_STATUSES.has(trx.status),
-    within_window: withinWindow,
+    within_window: isCod ? false : withinWindow,
+    is_cod: isCod,
     trx,
   };
+
+  // COD tidak punya transaksi Midtrans dan tidak punya tenggat bayar: statusnya
+  // hanya berubah lewat admin (Pending -> Process). Tanpa guard ini sync akan
+  // menandainya Cancelled setelah 60 menit karena Midtrans membalas 404.
+  if (isCod) return result;
 
   // Status lunas bersifat final: jangan pernah ditimpa.
   if (result.paid) return result;
