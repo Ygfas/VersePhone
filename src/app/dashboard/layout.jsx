@@ -26,6 +26,7 @@ const navItems = [
   { href: "/dashboard/produk", label: "Produk", icon: Package },
   { href: "/dashboard/artikel", label: "Artikel", icon: Newspaper },
   { href: "/dashboard/laporan", label: "Laporan", icon: BarChart3 },
+  { href: "/dashboard/notifikasi", label: "Notifikasi", icon: Bell },
 ];
 
 export default function DashboardLayout({ children }) {

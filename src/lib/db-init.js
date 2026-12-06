@@ -53,6 +53,17 @@ export async function ensureAdminTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
 
+      // Token push HP (ExpoPushToken) — tujuan notifikasi dari dashboard admin
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS push_tokens (
+          token VARCHAR(191) NOT NULL PRIMARY KEY,
+          id_user INT NULL,
+          platform VARCHAR(10) NOT NULL DEFAULT 'android',
+          updated_at DATETIME NOT NULL,
+          INDEX idx_push_user (id_user)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+
       const [rows] = await pool.query("SELECT id FROM store_settings WHERE id = 1 LIMIT 1");
       if (rows.length === 0) {
         await pool.query(

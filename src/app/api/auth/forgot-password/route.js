@@ -50,7 +50,7 @@ export async function POST(request) {
       }
       return NextResponse.json(
         {
-          message: "SMTP belum dikonfigurasi. Kode OTP ditampilkan untuk mode development.",
+          message: "Kode OTP dibuat, tetapi email gagal dikirim. Kode ditampilkan untuk mode development.",
           expiresInMinutes: 10,
           devOtp: code,
         },
