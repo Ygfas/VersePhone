@@ -7,7 +7,7 @@ import FramerDraggableCarousel from "../ui/carousel";
 import { DiaTextReveal } from "../ui/dia-text-reveal";
 import SpotlightCard from "../ui/SpotlightCard";
 import Image from "next/image";
-import Link from "next/link";
+import { computeIklanSpans } from "./iklan-spans.mjs";
 
 // --- CardContent tetap sama ---
 const CardContent = React.memo(({ title, description, image, source }) => {
@@ -58,7 +58,7 @@ export default function Content() {
     useEffect(() => {
         fetch('/api/iklan')
             .then((res) => res.json())
-            .then((data) => setIklanList(data))
+            .then((data) => setIklanList(Array.isArray(data) ? data : []))
             .catch((err) => console.error("Error fetching iklan:", err));
     }, []);
 
@@ -82,15 +82,8 @@ export default function Content() {
         ));
     }, [artikelList]);
 
-    // Helper function untuk mengambil iklan berdasarkan id_iklan
-    // Jika data belum loading, tampilkan fallback kosong/default image sebelumnya
-    const getIklanData = (id) => {
-        return iklanList.find(iklan => iklan.id_iklan === id) || { title: 'Loading...', text: 'Loading...', gambar: null };
-    };
-
-    const iklan1 = getIklanData(1);
-    const iklan2 = getIklanData(2);
-    const iklan3 = getIklanData(3);
+    // Bentuk bento mengikuti jumlah iklan (lihat iklan-spans.mjs).
+    const iklanSpans = useMemo(() => computeIklanSpans(iklanList.length), [iklanList]);
 
     return (
         <div className="w-[92%] md:w-[95%] mx-auto space-y-8 pt-10">
@@ -126,57 +119,56 @@ export default function Content() {
                 </div>
             </section>
 
-            <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 w-full">
-                {/* Optimasi 4: Hardware Acceleration with will-change-transform di CSS jika diperlukan */}
+            {/* Iklan random — jumlah kartu bebas, layout menyesuaikan */}
+            {iklanList.length > 0 && (
+                <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 w-full">
+                    {iklanList.map((iklan, index) => {
+                        const span = iklanSpans[index] || 3;
+                        const wide = span > 1;
+                        const spanClass = span === 2 ? "lg:col-span-2" : span >= 3 ? "lg:col-span-3" : "";
+                        const sizeClass = span === 2
+                            ? "min-h-[500px] lg:min-h-[300px]"
+                            : span >= 3
+                                ? "min-h-[250px]"
+                                : "min-h-[300px]";
 
-                {/* SPOTLIGHT 1 (ID_IKLAN = 1) */}
-                {/* Ditambahkan flex-col agar pembagian h-[60%] & h-[40%] bekerja konstan di mobile, dan lg:flex-row untuk layout desktopnya */}
-                <SpotlightCard className="min-h-[500px] lg:min-h-[300px] col-span-1 lg:col-span-2 flex flex-col lg:flex-row flex-wrap items-center" spotlightColor="rgba(0, 229, 255, 0.2)">
-                    <img src={iklan1.gambar} alt={iklan1.title} className="bg-cover h-[60%] lg:h-full lg:w-[60%] mx-auto object-contain" />
-                    <WobbleCard containerClassName="h-[40%] lg:h-full lg:w-[40%] bg-black/20">
-                        <div className="max-w-xs">
-                            <h2 className="text-left text-balance text-base md:text-xl lg:text-4xl font-semibold tracking-[-0.015em] dark:text-white teks-black">
-                                {iklan1.title}
-                            </h2>
-                            <p className="mt-4 text-left text-base/5 xl:text-lg dark:text-neutral-200 teks-neutral-800">
-                                {iklan1.text}
-                            </p>
-                        </div>
-                    </WobbleCard>
-                </SpotlightCard>
-
-                {/* SPOTLIGHT 2 (ID_IKLAN = 2) */}
-                {/* Ditambahkan flex-col agar pembagian h-[60%] & h-[40%] konstan di semua perangkat */}
-                <SpotlightCard className='col-span-1 min-h-[300px] flex flex-col flex-wrap' spotlightColor="rgba(0, 229, 255, 0.2) ">
-                    <img src={iklan2.gambar} alt={iklan2.title} className="bg-cover h-[60%] w-full object-contain" />
-                    <WobbleCard containerClassName="h-[40%] w-full bg-black/20 ">
-                        <h2 className="max-w-80 text-left text-balance text-base md:text-xl lg:text-4xl font-semibold tracking-[-0.015em] darK:text-white teks-black">
-                            {iklan2.title}
-                        </h2>
-                        <p className="mt-4 max-w-[26rem] text-left text-base/5 xl:text-lg dark:text-neutral-200 teks-neutral-800">
-                            {iklan2.text}
-                        </p>
-                    </WobbleCard>
-                </SpotlightCard>
-
-                {/* SPOTLIGHT 3 (ID_IKLAN = 3) */}
-                {/* Ditambahkan flex-col dan lg:flex-row agar pembagian 60:40 presisi secara horizontal di desktop */}
-                <SpotlightCard className='col-span-1 lg:col-span-3 min-h-[250px] flex flex-col lg:flex-row flex-wrap' spotlightColor="rgba(0, 229, 255, 0.2) ">
-                    {/* Terdapat typo 'ha-[60%]:' dari kode original, saya biarkan sesuai instruksi (jangan ubah UI) */}
-                    <img src={iklan3.gambar} alt={iklan3.title} className="bg-contain h-[60%] lg:h-full lg:w-[60%] object-contain" />
-                    <WobbleCard containerClassName="h-[40%] lg:h-full lg:w-[40%] bg-black/20" >
-                        <div className="max-w-sm">
-                            <h2 className="max-w-sm md:max-w-lg text-left text-balance text-base md:text-xl lg:text-4xl font-semibold tracking-[-0.015em] darK:text-white teks-black">
-                                {iklan3.title}
-                            </h2>
-                            {/* Menambahkan text description agar format sama dengan konten DB */}
-                            <p className="mt-4 text-left text-base/5 xl:text-lg dark:text-neutral-200 teks-neutral-800">
-                                {iklan3.text}
-                            </p>
-                        </div>
-                    </WobbleCard>
-                </SpotlightCard>
-            </section>
+                        return (
+                            <SpotlightCard
+                                key={iklan.id_iklan}
+                                className={`col-span-1 ${spanClass} ${sizeClass} flex flex-col flex-wrap ${wide ? "lg:flex-row items-center" : ""}`}
+                                spotlightColor="rgba(0, 229, 255, 0.2)"
+                            >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                    src={iklan.gambar}
+                                    alt={iklan.title}
+                                    className={
+                                        wide
+                                            ? "bg-contain h-[60%] lg:h-full lg:w-[60%] mx-auto object-contain"
+                                            : "bg-cover h-[60%] w-full object-contain"
+                                    }
+                                />
+                                <WobbleCard
+                                    containerClassName={
+                                        wide
+                                            ? "h-[40%] lg:h-full lg:w-[40%] bg-black/20"
+                                            : "h-[40%] w-full bg-black/20"
+                                    }
+                                >
+                                    <div className={wide ? (span === 2 ? "max-w-xs" : "max-w-sm") : ""}>
+                                        <h2 className="text-left text-balance text-base md:text-xl lg:text-4xl font-semibold tracking-[-0.015em] dark:text-white teks-black">
+                                            {iklan.title}
+                                        </h2>
+                                        <p className="mt-4 text-left text-base/5 xl:text-lg dark:text-neutral-200 teks-neutral-800">
+                                            {iklan.text}
+                                        </p>
+                                    </div>
+                                </WobbleCard>
+                            </SpotlightCard>
+                        );
+                    })}
+                </section>
+            )}
         </div>
     );
 }

@@ -177,11 +177,9 @@ export default function LaporanPage() {
                     <td className="px-4 py-3 font-mono text-xs">{r.kode_transaksi}</td>
                     <td className="px-4 py-3 text-xs">{r.nama_produk}</td>
                     <td className="px-4 py-3 text-xs font-medium">
-                      <td className="px-4 py-3 text-xs font-bold text-gray-900">
-                        {formatPrice(total * 1000000)}
-                      </td>
+                      {formatPrice((parseFloat(r.harga) || 0) * 1000000)}
                     </td>
-                    <td className="px-4 py-3 text-xs">{r.first_name} {r.user_name}</td>
+                    <td className="px-4 py-3 text-xs">{r.pembeli || "-"}</td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${
                         r.status === "Success" || r.status === "Paid" ? "bg-green-50 text-green-700 border-green-200" :

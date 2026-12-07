@@ -11,6 +11,7 @@ function publicUser(row) {
     username: row.username,
     email: row.email,
     no_hp: row.no_hp || "",
+    foto_profile: row.foto_profile || null,
     role: String(row.role || "user").toLowerCase(),
   };
 }
@@ -23,7 +24,7 @@ export async function GET(req) {
 
   try {
     const [rows] = await pool.query(
-      "SELECT id_user, username, email, no_hp, role FROM `user` WHERE id_user = ? LIMIT 1",
+      "SELECT id_user, username, email, no_hp, foto_profile, role FROM `user` WHERE id_user = ? LIMIT 1",
       [session.id_user]
     );
     if (rows.length === 0) {
@@ -74,7 +75,7 @@ export async function PUT(req) {
     ]);
 
     const [rows] = await pool.query(
-      "SELECT id_user, username, email, no_hp, role FROM `user` WHERE id_user = ? LIMIT 1",
+      "SELECT id_user, username, email, no_hp, foto_profile, role FROM `user` WHERE id_user = ? LIMIT 1",
       [session.id_user]
     );
     if (rows.length === 0) {

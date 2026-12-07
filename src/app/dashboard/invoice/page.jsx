@@ -20,6 +20,8 @@ const METODE_LABELS = {
   mandiri: "Mandiri",
   bri: "BRI",
   credit_card: "Kartu",
+  kredivo: "Kredivo",
+  akulaku: "Akulaku",
   cod: "COD",
   manual: "Manual",
 };

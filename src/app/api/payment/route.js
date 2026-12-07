@@ -295,6 +295,12 @@ export async function POST(req) {
         enabled_payments = ["bri_va"];
       } else if (payment_type === "credit_card") {
         enabled_payments = ["credit_card"];
+      } else if (payment_type === "kredivo") {
+        // Pay Later: hanya aktif bila channel BNPL sudah diaktifkan di
+        // dashboard Midtrans; kalau belum, catch di bawah membuka semua metode.
+        enabled_payments = ["kredivo"];
+      } else if (payment_type === "akulaku") {
+        enabled_payments = ["akulaku"];
       }
 
       let transaction;

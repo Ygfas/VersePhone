@@ -58,6 +58,7 @@ export async function POST(request) {
       id_user: user.id_user, // Sesuaikan dengan nama kolom primary key di tabel user Anda
       username: user.username,
       email: user.email,
+      foto_profile: user.foto_profile || null,
       role: (user.role || 'user').toLowerCase(),
     };
 
