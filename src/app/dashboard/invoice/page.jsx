@@ -35,6 +35,9 @@ export default function InvoicePage() {
   const [selected, setSelected] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [editStatus, setEditStatus] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [resi, setResi] = useState("");
+  const [savingResi, setSavingResi] = useState(false);
 
   const load = useCallback(async (q = "") => {
     setLoading(true);
@@ -86,6 +89,43 @@ export default function InvoicePage() {
     }
     setEditStatus(null);
     load(query);
+  };
+
+  const openDetail = async (row) => {
+    setSelected({ ...row, resi: row.resi ?? null, voucher: null });
+    setResi(row.resi || "");
+    setDetailLoading(true);
+    try {
+      const detail = await fetch(`/api/dashboard/invoice/${row.id_transaksi}`).then((r) => r.json());
+      setSelected((prev) =>
+        prev && prev.id_transaksi === row.id_transaksi
+          ? { ...prev, resi: detail.resi ?? null, voucher: detail.voucher ?? null }
+          : prev
+      );
+      setResi(detail.resi || "");
+    } catch (_) {
+      // tetap tampilkan data list bila detail gagal dimuat
+    }
+    setDetailLoading(false);
+  };
+
+  const saveResi = async () => {
+    if (!selected) return;
+    setSavingResi(true);
+    try {
+      const res = await fetch(`/api/dashboard/invoice/${selected.id_transaksi}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resi: resi.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan nomor resi.");
+      setSelected((prev) => (prev ? { ...prev, resi: data.resi ?? null } : prev));
+      setResi(data.resi || "");
+    } catch (err) {
+      alert(`Error: ${err.message}`);
+    }
+    setSavingResi(false);
   };
 
   // Status yang boleh dipilih diambil dari server (allowedTransitions), bukan
@@ -198,7 +238,7 @@ export default function InvoicePage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <button
-                          onClick={() => setSelected(r)}
+                          onClick={() => openDetail(r)}
                           className="p-1.5 rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
                           title="Detail"
                         >
@@ -257,6 +297,43 @@ export default function InvoicePage() {
                   </span>
                 </div>
               ))}
+              {selected.voucher ? (
+                <div className="flex justify-between">
+                  <span className="text-xs text-gray-400">Voucher</span>
+                  <span className="text-xs font-medium text-gray-800 text-right max-w-[200px] truncate">
+                    {selected.voucher.kode} · -
+                    {Number(selected.voucher.diskon || 0).toLocaleString("id-ID")}
+                  </span>
+                </div>
+              ) : null}
+
+              <div className="pt-2 border-t border-gray-50">
+                <label className="text-xs text-gray-400 mb-1 block">Nomor Resi</label>
+                <div className="flex gap-2">
+                  <input
+                    value={resi}
+                    onChange={(e) => setResi(e.target.value)}
+                    placeholder="Belum ada resi"
+                    maxLength={60}
+                    className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                  />
+                  <button
+                    onClick={saveResi}
+                    disabled={savingResi || detailLoading}
+                    className="px-3 py-2 bg-gray-900 text-white rounded-lg text-xs hover:bg-gray-800 disabled:opacity-50"
+                  >
+                    {savingResi ? "..." : "Simpan"}
+                  </button>
+                </div>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  {detailLoading
+                    ? "Memuat detail..."
+                    : selected.resi
+                      ? `Tersimpan: ${selected.resi}`
+                      : "Resi belum diisi"}
+                </p>
+              </div>
+
               {isCod(selected.metode) && selected.status === "Pending" ? (
                 <p className="text-xs leading-relaxed text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   COD belum dibayar. Ubah ke <b>Process</b> saat barang disiapkan/diantar — tidak ada

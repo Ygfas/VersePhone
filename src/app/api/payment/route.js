@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSnapClient } from "@/lib/midtrans";
 import { jakartaNowSql, syncTransaction } from "@/lib/payment-sync";
+import { validateVoucher } from "@/lib/voucher";
 
 export const dynamic = "force-dynamic";
 
@@ -111,12 +112,42 @@ export async function POST(req) {
       shipping_cost,
       admin_fee,
       discount,
+      voucher_code,
       id_user,
       id_alamat,
     } = body;
 
     if (!id_produk || !first_name || !alamat || !no_tlp_or_email || !price) {
       return NextResponse.json({ error: "Data checkout tidak lengkap." }, { status: 400 });
+    }
+
+    // Voucher divalidasi ulang di server (kode & diskon dari aplikasi tidak
+    // dipercaya). Subtotal = harga produk saja, sebelum ongkir/biaya layanan.
+    let voucherInfo = null;
+    const kodeVoucher = String(voucher_code || "").trim().toUpperCase();
+    if (kodeVoucher) {
+      const subtotalProduk = (items || []).reduce(
+        (acc, item) => acc + Math.round(Number(item.price) || 0) * (Number(item.qty) || 1),
+        0
+      );
+      const hasilVoucher = await validateVoucher(pool, {
+        kode: kodeVoucher,
+        subtotal: subtotalProduk,
+      });
+      if (!hasilVoucher.ok) {
+        return NextResponse.json({ error: hasilVoucher.error }, { status: 400 });
+      }
+      if (Math.abs(hasilVoucher.diskon - Math.round(Number(discount) || 0)) > 1) {
+        return NextResponse.json(
+          { error: "Diskon voucher berubah. Muat ulang checkout lalu coba lagi." },
+          { status: 400 }
+        );
+      }
+      voucherInfo = {
+        id: hasilVoucher.voucher.id_voucher,
+        kode: hasilVoucher.voucher.kode,
+        diskon: hasilVoucher.diskon,
+      };
     }
 
     // COD & e-wallet dibatasi Rp 5 juta (limit dari pemilik toko). Metode lain
@@ -364,6 +395,18 @@ export async function POST(req) {
       [totalQty, id_detail_produk]
     );
 
+    // Klaim kuota voucher di dalam transaksi yang sama; gagal = batalkan order.
+    if (voucherInfo) {
+      const [voucherUpdate] = await connection.query(
+        `UPDATE voucher SET terpakai = terpakai + 1
+          WHERE id_voucher = ? AND aktif = 1 AND (kuota IS NULL OR terpakai < kuota)`,
+        [voucherInfo.id]
+      );
+      if (voucherUpdate.affectedRows === 0) {
+        throw new Error("Kuota voucher baru saja habis. Silakan coba tanpa voucher.");
+      }
+    }
+
     const [formResult] = await connection.query(
       `INSERT INTO form_transaksi (id_user, first_name, user_name, alamat, no_tlp_or_email) 
        VALUES (?, ?, ?, ?, ?)`,
@@ -396,8 +439,8 @@ export async function POST(req) {
     // memindahkannya ke Process setelah barang diserahkan.
     const initialStatus = "Pending";
     await connection.query(
-      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty) 
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty, voucher, diskon) 
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         validIdUser,
         order_id,
@@ -408,6 +451,8 @@ export async function POST(req) {
         bayarResult.insertId,
         payment_type || "all",
         totalQty,
+        voucherInfo?.kode || null,
+        voucherInfo?.diskon || 0,
       ]
     );
 

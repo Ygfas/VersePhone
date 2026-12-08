@@ -26,7 +26,7 @@ export async function GET(req, { params }) {
     const [rows] = await pool.query(
       `SELECT
          t.id_transaksi, t.id_user, t.kode_transaksi, t.status, t.id_detail_produk,
-         t.metode, t.qty,
+         t.metode, t.qty, t.voucher, t.diskon, t.resi,
          p.id_produk, p.nama AS brand_produk, COALESCE(p.jenis, p.nama) AS nama_produk,
          dp.RAM, dp.ROM, dp.SOC, dp.warna, dp.harga, dp.stok,
          f.first_name, f.user_name, f.alamat, f.no_tlp_or_email,
@@ -65,6 +65,8 @@ export async function GET(req, { params }) {
       id_transaksi: r.id_transaksi,
       kode_transaksi: r.kode_transaksi,
       status: r.status,
+      resi: r.resi || null,
+      voucher: r.voucher ? { kode: r.voucher, diskon: Number(r.diskon || 0) } : null,
       allowedTransitions: ALLOWED_TRANSITIONS[r.status] || [],
       produk: {
         id_produk: r.id_produk,
@@ -109,9 +111,14 @@ export async function PATCH(req, { params }) {
     const body = await req.json();
     const nextStatus = String(body.status || "").trim();
     const reason = String(body.reason || "").trim();
+    const hasResi = Object.prototype.hasOwnProperty.call(body, "resi");
+    const resi = hasResi ? String(body.resi || "").trim().slice(0, 60) : null;
 
-    if (!ALLOWED_TRANSITIONS[nextStatus] && !Object.keys(ALLOWED_TRANSITIONS).includes(nextStatus)) {
+    if (nextStatus && !Object.keys(ALLOWED_TRANSITIONS).includes(nextStatus)) {
       return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
+    }
+    if (!nextStatus && !hasResi) {
+      return NextResponse.json({ error: "Tidak ada perubahan." }, { status: 400 });
     }
 
     await connection.beginTransaction();
@@ -126,9 +133,34 @@ export async function PATCH(req, { params }) {
     }
 
     const trx = rows[0];
+
+    // Nomor resi bisa diubah kapan saja tanpa mengubah status pesanan.
+    if (hasResi) {
+      await connection.query("UPDATE transaksi SET resi = ? WHERE id_transaksi = ?", [
+        resi || null,
+        trx.id_transaksi,
+      ]);
+      await logAdminAudit(connection, {
+        actor: auth.user,
+        action: "UPDATE_ORDER_RESI",
+        entity: "transaksi",
+        entityId: trx.kode_transaksi,
+        detail: resi ? `Resi: ${resi}` : "Resi dikosongkan",
+      });
+    }
+
+    if (!nextStatus) {
+      await connection.commit();
+      return NextResponse.json({ success: true, resi: resi || null });
+    }
+
     if (trx.status === nextStatus) {
-      await connection.rollback();
-      return NextResponse.json({ success: true, status: nextStatus });
+      await connection.commit();
+      return NextResponse.json({
+        success: true,
+        status: nextStatus,
+        resi: hasResi ? resi : undefined,
+      });
     }
 
     const allowed = ALLOWED_TRANSITIONS[trx.status] || [];
