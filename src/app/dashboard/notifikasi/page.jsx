@@ -30,14 +30,17 @@ export default function NotifikasiPage() {
       const res = await fetch("/api/push/send");
       const data = await res.json();
       if (res.ok) setDevices(data.devices);
-    } catch (_) {}
+      else setDevices(-1);
+    } catch (_) {
+      setDevices(-1);
+    }
   };
 
   useEffect(() => {
     fetch("/api/push/send")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setDevices(d.devices))
-      .catch(() => {});
+      .then((d) => setDevices(d ? d.devices : -1))
+      .catch(() => setDevices(-1));
   }, []);
 
   const handleSend = async () => {
@@ -47,7 +50,7 @@ export default function NotifikasiPage() {
       setError("Judul dan pesan wajib diisi.");
       return;
     }
-    if (!confirm(`Kirim notifikasi ke ${devices ?? 0} HP sekarang?`)) return;
+    if (!confirm(`Kirim notifikasi ke ${Math.max(0, devices ?? 0)} HP sekarang?`)) return;
 
     setSending(true);
     try {
@@ -81,7 +84,12 @@ export default function NotifikasiPage() {
           onClick={loadDevices}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50"
         >
-          <RefreshCw size={12} /> {devices === null ? "Memuat..." : `${devices} HP terdaftar`}
+          <RefreshCw size={12} />{" "}
+          {devices === null
+            ? "Memuat..."
+            : devices < 0
+            ? "Gagal memuat"
+            : `${devices} HP terdaftar`}
         </button>
       </div>
 
@@ -154,8 +162,19 @@ export default function NotifikasiPage() {
 
           {result && (
             <div className="text-xs rounded-lg px-3 py-2 bg-green-50 text-green-700 space-y-0.5">
-              <div className="font-medium">Terkirim ke {result.sent} dari {result.devices} HP.</div>
-              {result.failed > 0 && <div className="text-amber-600">{result.failed} gagal terkirim.</div>}
+              <div className="font-medium">
+                {result.devices > 0
+                  ? `Terkirim ke ${result.sent} dari ${result.devices} HP.`
+                  : "Pengumuman tersimpan."}
+              </div>
+              {result.devices === 0 && (
+                <div className="text-gray-500">
+                  Belum ada HP dengan izin notifikasi — pengumuman tetap tampil di daftar notifikasi app.
+                </div>
+              )}
+              {result.devices > 0 && result.failed > 0 && (
+                <div className="text-amber-600">{result.failed} gagal terkirim.</div>
+              )}
               {result.removed > 0 && <div className="text-gray-500">{result.removed} token mati dibersihkan.</div>}
               {result.errors?.length > 0 && <div className="text-gray-500">Info: {result.errors.join(", ")}</div>}
             </div>

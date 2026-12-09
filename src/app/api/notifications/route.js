@@ -24,9 +24,13 @@ export async function GET(req) {
   }
 
   try {
-    await ensureAdminTables();
+    // Migrasi tabel boleh gagal (mis. ALTER khusus MariaDB di DB produksi).
+    // Notifikasi tetap dilayani selama tabel yang dipakai di bawah sudah ada.
+    await ensureAdminTables().catch((e) =>
+      console.warn("[notifications] init tabel dilewati:", e.message)
+    );
 
-    const [[trxRows], [readRows]] = await Promise.all([
+    const [[trxRows], [readRows], [pengumumanRows]] = await Promise.all([
       pool.query(
         `SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode,
                 COALESCE(pr.jenis, pr.nama, 'Produk') AS nama,
@@ -41,6 +45,13 @@ export async function GET(req) {
         [user.id_user]
       ),
       pool.query("SELECT notif_key FROM user_notification_reads WHERE id_user = ?", [user.id_user]),
+      pool.query(
+        `SELECT id_pengumuman, title, body, route, created_at
+           FROM pengumuman ORDER BY id_pengumuman DESC LIMIT 20`
+      ).catch((e) => {
+        console.warn("[notifications] pengumuman dilewati:", e.message);
+        return [[]];
+      }),
     ]);
 
     const readSet = new Set(readRows.map((r) => r.notif_key));
@@ -50,7 +61,7 @@ export async function GET(req) {
       minimumFractionDigits: 0,
     });
 
-    const items = trxRows.map((r) => {
+    const orderItems = trxRows.map((r) => {
       const status = STATUS_META[r.status] ? r.status : "Pending";
       const meta = STATUS_META[status];
       const key = `order:${r.id_transaksi}:${status.toLowerCase()}`;
@@ -69,6 +80,25 @@ export async function GET(req) {
         target: { route: "/history" },
       };
     });
+
+    const promoItems = pengumumanRows.map((p) => {
+      const key = `pengumuman:${p.id_pengumuman}`;
+      return {
+        key,
+        type: "pengumuman",
+        title: p.title,
+        body: p.body,
+        detail: null,
+        orderCode: null,
+        orderId: null,
+        metode: null,
+        timestamp: p.created_at || null,
+        isRead: readSet.has(key),
+        target: { route: p.route || "/notifikasi" },
+      };
+    });
+
+    const items = [...promoItems, ...orderItems];
 
     return NextResponse.json({
       unreadCount: items.filter((n) => !n.isRead).length,

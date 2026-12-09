@@ -10,7 +10,9 @@ export async function GET(request, { params }) {
     // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok,
     // plus fallback id_produk untuk item wishlist lama yang tidak punya slug.
     const [rows] = await pool.query(
-      `SELECT p.id_produk, p.nama, p.jenis, d.* FROM produk p
+      `SELECT p.id_produk, p.nama, p.jenis, d.*,
+         d.\`main camera\` AS main_camera, d.\`selfie camera\` AS selfie_camera
+       FROM produk p
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-')) = ?
           OR LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-')) = ?

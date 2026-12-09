@@ -5,6 +5,8 @@ export async function GET() {
   try {
     const [rows] = await pool.query(`
       SELECT p.id_produk, p.nama, p.jenis, d.*,
+        d.\`main camera\` AS main_camera,
+        d.\`selfie camera\` AS selfie_camera,
         (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
         (SELECT ROUND(AVG(rv.rating), 1) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS rating_average
       FROM produk p

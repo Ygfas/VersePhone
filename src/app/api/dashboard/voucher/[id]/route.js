@@ -36,7 +36,7 @@ export async function PATCH(req, { params }) {
 
     await connection.query(
       `UPDATE voucher SET kode = ?, tipe = ?, nilai = ?, min_belanja = ?, maks_diskon = ?,
-              mulai = ?, berakhir = ?, kuota = ?, aktif = ?, updated_at = ?
+              mulai = ?, berakhir = ?, kuota = ?, reset_harian = ?, aktif = ?, updated_at = ?
         WHERE id_voucher = ?`,
       [
         data.kode,
@@ -47,6 +47,7 @@ export async function PATCH(req, { params }) {
         data.mulai,
         data.berakhir,
         data.kuota,
+        data.resetHarian ? 1 : 0,
         data.aktif ? 1 : 0,
         new Date(),
         id,

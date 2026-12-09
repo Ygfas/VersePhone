@@ -19,7 +19,7 @@ export async function GET(req) {
   try {
     await ensureAdminTables();
     let sql = `SELECT id_voucher, kode, tipe, nilai, min_belanja, maks_diskon, mulai, berakhir,
-                      kuota, terpakai, aktif, created_at, updated_at
+                      kuota, terpakai, reset_harian, aktif, created_at, updated_at
                FROM voucher`;
     const params = [];
     if (q) {
@@ -61,8 +61,8 @@ export async function POST(req) {
 
     const [result] = await connection.query(
       `INSERT INTO voucher
-        (kode, tipe, nilai, min_belanja, maks_diskon, mulai, berakhir, kuota, terpakai, aktif, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        (kode, tipe, nilai, min_belanja, maks_diskon, mulai, berakhir, kuota, terpakai, reset_harian, aktif, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       [
         data.kode,
         data.tipe,
@@ -72,6 +72,7 @@ export async function POST(req) {
         data.mulai,
         data.berakhir,
         data.kuota,
+        data.resetHarian ? 1 : 0,
         data.aktif ? 1 : 0,
         now,
         now,

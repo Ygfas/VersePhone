@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-auth";
 import { ensureAdminTables } from "@/lib/db-init";
+import { jakartaNowSql } from "@/lib/payment-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,9 @@ export async function GET(req) {
   if (auth.error) return auth.error;
 
   try {
-    await ensureAdminTables();
+    await ensureAdminTables().catch((e) =>
+      console.warn("[push/send] init tabel dilewati:", e.message)
+    );
     const [[row]] = await pool.query("SELECT COUNT(*) AS total FROM push_tokens");
     return NextResponse.json({ devices: Number(row.total) });
   } catch (e) {
@@ -42,13 +45,29 @@ export async function POST(req) {
       return NextResponse.json({ error: "Tujuan notifikasi tidak valid." }, { status: 400 });
     }
 
-    await ensureAdminTables();
+    await ensureAdminTables().catch((e) =>
+      console.warn("[push/send] init tabel dilewati:", e.message)
+    );
+
+    // Simpan dulu sebagai pengumuman: selalu muncul di daftar notifikasi app
+    // walau push ke HP tidak terkirim (Expo Go / izin notifikasi ditolak).
+    const nowSql = jakartaNowSql();
+    await pool.query(
+      "INSERT INTO pengumuman (title, body, route, created_at) VALUES (?, ?, ?, ?)",
+      [title, message, route, nowSql]
+    );
+
     const [rows] = await pool.query("SELECT token FROM push_tokens");
     if (rows.length === 0) {
-      return NextResponse.json(
-        { error: "Belum ada HP terdaftar. Buka app versi APK di HP, izinkan notifikasi, lalu coba lagi." },
-        { status: 400 }
-      );
+      return NextResponse.json({
+        ok: true,
+        devices: 0,
+        sent: 0,
+        failed: 0,
+        removed: 0,
+        inApp: true,
+        errors: ["Belum ada HP dengan izin notifikasi. Pengumuman tetap tampil di daftar notifikasi app."],
+      });
     }
 
     // Logo toko ikut tampil di notifikasi (gambar besar). URL mengikuti domain

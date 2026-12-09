@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSnapClient } from "@/lib/midtrans";
 import { jakartaNowSql, syncTransaction } from "@/lib/payment-sync";
-import { validateVoucher } from "@/lib/voucher";
+import { validateVoucher, recordVoucherClaim } from "@/lib/voucher";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +133,8 @@ export async function POST(req) {
       const hasilVoucher = await validateVoucher(pool, {
         kode: kodeVoucher,
         subtotal: subtotalProduk,
+        ongkir: Math.round(Number(shipping_cost) || 0),
+        id_user: Number(id_user) || null,
       });
       if (!hasilVoucher.ok) {
         return NextResponse.json({ error: hasilVoucher.error }, { status: 400 });
@@ -399,7 +401,8 @@ export async function POST(req) {
     if (voucherInfo) {
       const [voucherUpdate] = await connection.query(
         `UPDATE voucher SET terpakai = terpakai + 1
-          WHERE id_voucher = ? AND aktif = 1 AND (kuota IS NULL OR terpakai < kuota)`,
+          WHERE id_voucher = ? AND aktif = 1
+            AND (reset_harian = 1 OR kuota IS NULL OR terpakai < kuota)`,
         [voucherInfo.id]
       );
       if (voucherUpdate.affectedRows === 0) {
@@ -438,7 +441,7 @@ export async function POST(req) {
     // Semua pesanan baru Pending. COD tidak punya tenggat bayar; admin yang
     // memindahkannya ke Process setelah barang diserahkan.
     const initialStatus = "Pending";
-    await connection.query(
+    const [trxResult] = await connection.query(
       `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty, voucher, diskon) 
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -455,6 +458,16 @@ export async function POST(req) {
         voucherInfo?.diskon || 0,
       ]
     );
+
+    // Voucher harian: simpan klaim supaya pelanggan yang sama tidak bisa
+    // memakainya dua kali di hari yang sama.
+    if (voucherInfo && validIdUser) {
+      await recordVoucherClaim(connection, {
+        id_voucher: voucherInfo.id,
+        id_user: validIdUser,
+        id_transaksi: trxResult.insertId,
+      });
+    }
 
     await connection.commit();
 

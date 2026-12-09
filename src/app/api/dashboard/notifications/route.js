@@ -15,7 +15,9 @@ export async function GET(req) {
   const structured = searchParams.get("structured") === "1";
 
   try {
-    await ensureAdminTables();
+    await ensureAdminTables().catch((e) =>
+      console.warn("[dashboard/notifications] init tabel dilewati:", e.message)
+    );
 
     const [[trxRows], [lowStockRows], [readRows]] = await Promise.all([
       pool.query(`

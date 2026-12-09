@@ -37,6 +37,7 @@ const EMPTY_FORM = {
   mulai: "",
   berakhir: "",
   kuota: "",
+  reset_harian: false,
   aktif: true,
 };
 
@@ -90,6 +91,7 @@ export default function VoucherPage() {
       mulai: v.mulai || "",
       berakhir: v.berakhir || "",
       kuota: v.kuota == null ? "" : String(v.kuota),
+      reset_harian: Boolean(v.reset_harian),
       aktif: Boolean(v.aktif),
     });
     setEditId(v.id_voucher);
@@ -103,13 +105,14 @@ export default function VoucherPage() {
     const body = {
       kode: form.kode.trim().toUpperCase(),
       tipe: form.tipe,
-      nilai: Number(form.nilai),
+      nilai: form.tipe === "ongkir" ? 0 : Number(form.nilai),
       min_belanja: form.min_belanja === "" ? 0 : Number(form.min_belanja),
       maks_diskon:
-        form.tipe === "persen" && form.maks_diskon !== "" ? Number(form.maks_diskon) : null,
+        form.tipe !== "nominal" && form.maks_diskon !== "" ? Number(form.maks_diskon) : null,
       mulai: form.mulai,
       berakhir: form.berakhir,
       kuota: form.kuota === "" ? null : Number(form.kuota),
+      reset_harian: Boolean(form.reset_harian),
       aktif: form.aktif,
     };
     try {
@@ -258,14 +261,21 @@ export default function VoucherPage() {
                   <tr key={v.id_voucher} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-gray-800">{v.kode}</td>
                     <td className="px-4 py-3 text-xs text-gray-600">
-                      {v.tipe === "persen" ? "Persen" : "Nominal"}
+                      {v.tipe === "persen" ? "Persen" : v.tipe === "ongkir" ? "Gratis ongkir" : "Nominal"}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-700">
-                      {v.tipe === "persen" ? `${v.nilai}%` : formatPrice(v.nilai)}
-                      {v.tipe === "persen" && v.maks_diskon ? (
+                      {v.tipe === "persen"
+                        ? `${v.nilai}%`
+                        : v.tipe === "ongkir"
+                        ? "Ongkir penuh"
+                        : formatPrice(v.nilai)}
+                      {v.tipe !== "nominal" && v.maks_diskon ? (
                         <span className="block text-[11px] text-gray-400">
                           maks {formatPrice(v.maks_diskon)}
                         </span>
+                      ) : null}
+                      {v.reset_harian ? (
+                        <span className="block text-[11px] text-emerald-600">reset harian</span>
                       ) : null}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-600">
@@ -351,25 +361,39 @@ export default function VoucherPage() {
                 <label className="text-xs text-gray-500 mb-1 block">Tipe</label>
                 <select
                   value={form.tipe}
-                  onChange={(e) => setForm({ ...form, tipe: e.target.value })}
+                  onChange={(e) => {
+                    const tipe = e.target.value;
+                    setForm({
+                      ...form,
+                      tipe,
+                      reset_harian: tipe === "ongkir" ? true : form.reset_harian,
+                    });
+                  }}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400 bg-white"
                 >
-                  <option value="nominal">Nominal (Rp)</option>
-                  <option value="persen">Persen (%)</option>
+                  <option value="nominal">Potongan harga — Nominal (Rp)</option>
+                  <option value="persen">Potongan harga — Persen (%)</option>
+                  <option value="ongkir">Gratis ongkir</option>
                 </select>
               </div>
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">
-                  Nilai {form.tipe === "persen" ? "(%)" : "(Rp)"}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={form.nilai}
-                  onChange={(e) => setForm({ ...form, nilai: e.target.value })}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
-                />
-              </div>
+              {form.tipe !== "ongkir" ? (
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">
+                    Nilai {form.tipe === "persen" ? "(%)" : "(Rp)"}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={form.nilai}
+                    onChange={(e) => setForm({ ...form, nilai: e.target.value })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                  />
+                </div>
+              ) : (
+                <div className="flex items-end text-xs text-gray-400 pb-2">
+                  Potongan = biaya kirim pesanan.
+                </div>
+              )}
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Min Belanja (Rp)</label>
                 <input
@@ -381,9 +405,11 @@ export default function VoucherPage() {
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
                 />
               </div>
-              {form.tipe === "persen" ? (
+              {form.tipe !== "nominal" ? (
                 <div>
-                  <label className="text-xs text-gray-500 mb-1 block">Maks Diskon (opsional)</label>
+                  <label className="text-xs text-gray-500 mb-1 block">
+                    Maks Diskon (opsional)
+                  </label>
                   <input
                     type="number"
                     min="1"
@@ -425,6 +451,15 @@ export default function VoucherPage() {
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
                 />
               </div>
+              <label className="col-span-2 flex items-center gap-2 text-sm text-gray-600 mt-1">
+                <input
+                  type="checkbox"
+                  checked={form.reset_harian}
+                  onChange={(e) => setForm({ ...form, reset_harian: e.target.checked })}
+                  className="w-4 h-4 accent-gray-900"
+                />
+                Reset harian — tiap pelanggan bisa pakai sekali per hari
+              </label>
               <label className="col-span-2 flex items-center gap-2 text-sm text-gray-600 mt-1">
                 <input
                   type="checkbox"

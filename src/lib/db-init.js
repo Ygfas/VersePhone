@@ -93,6 +93,38 @@ export async function ensureAdminTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
 
+      // Voucher gratis ongkir + reset harian per pelanggan: tipe 'ongkir' dan
+      // tabel klaim harian (1 baris per voucher + pelanggan + tanggal).
+      await pool.query(
+        `ALTER TABLE voucher
+           MODIFY COLUMN tipe ENUM('nominal','persen','ongkir') NOT NULL DEFAULT 'nominal',
+           ADD COLUMN IF NOT EXISTS reset_harian TINYINT(1) NOT NULL DEFAULT 0`
+      );
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS voucher_klaim (
+          id_voucher INT NOT NULL,
+          id_user INT NOT NULL,
+          tanggal DATE NOT NULL,
+          id_transaksi INT NULL,
+          created_at DATETIME NOT NULL,
+          PRIMARY KEY (id_voucher, id_user, tanggal)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+
+      // Pengumuman admin: selalu tersimpan supaya tetap muncul di daftar
+      // notifikasi aplikasi walau push ke HP tidak terkirim (Expo Go / HP
+      // yang belum mengizinkan notifikasi).
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS pengumuman (
+          id_pengumuman INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          title VARCHAR(80) NOT NULL,
+          body VARCHAR(220) NOT NULL,
+          route VARCHAR(120) NOT NULL DEFAULT '/notifikasi',
+          created_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+
       // Voucher yang dipakai + nomor resi pengiriman ikut tersimpan di transaksi
       // supaya riwayat pembeli bisa menampilkan potongan dan resi tanpa hitung ulang.
       await pool.query(

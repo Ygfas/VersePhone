@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export function middleware(request) {
+export function proxy(request) {
   // 1. Ambil path/URL yang sedang dicoba diakses oleh user
   const path = request.nextUrl.pathname;
 
