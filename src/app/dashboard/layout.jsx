@@ -11,6 +11,7 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ShoppingCart,
   CreditCard,
   Images,
@@ -34,8 +35,33 @@ const navItems = [
   { href: "/dashboard/iklan", label: "Iklan", icon: Megaphone },
   { href: "/dashboard/artikel", label: "Artikel", icon: Newspaper },
   { href: "/dashboard/laporan", label: "Laporan", icon: BarChart3 },
-  { href: "/dashboard/notifikasi", label: "Notifikasi", icon: Bell },
+  {
+    key: "notifikasi",
+    label: "Notifikasi",
+    icon: Bell,
+    children: [
+      { href: "/dashboard/notifikasi", label: "Notifikasi" },
+      { href: "/dashboard/notifikasi/buat", label: "Buat Notifikasi" },
+    ],
+  },
 ];
+
+// Label judul di topbar: cek submenu dulu supaya "Buat Notifikasi" tampil benar.
+function resolveTitle(pathname) {
+  for (const item of navItems) {
+    if (!item.children) continue;
+    // Cocok persis menang dulu; kalau tidak, prefix terpanjang (bukan anak pertama).
+    const exact = item.children.find((c) => pathname === c.href);
+    if (exact) return exact.label;
+    const prefix = item.children
+      .filter((c) => pathname.startsWith(`${c.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+    if (prefix) return prefix.label;
+  }
+  return navItems.find((n) =>
+    n.href === "/dashboard" ? pathname === n.href : pathname.startsWith(n.href)
+  )?.label ?? "Dashboard";
+}
 
 export default function DashboardLayout({ children }) {
   const pathname = usePathname();
@@ -47,6 +73,7 @@ export default function DashboardLayout({ children }) {
   const [unread, setUnread] = useState(0);
   const [user, setUser] = useState(null); // Menyimpan data admin
   const [showProfileMenu, setShowProfileMenu] = useState(false); // Toggle menu avatar
+  const [openGroups, setOpenGroups] = useState({}); // Submenu sidebar (Notifikasi)
   
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -149,22 +176,87 @@ export default function DashboardLayout({ children }) {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-2 py-4 space-y-0.5">
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const active = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+        <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+
+            if (item.children) {
+              const groupActive = item.children.some(
+                (c) => pathname === c.href || pathname.startsWith(`${c.href}/`)
+              );
+              const isOpen = openGroups[item.key] ?? groupActive;
+
+              return (
+                <div key={item.key}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (collapsed) setCollapsed(false);
+                      setOpenGroups((prev) => ({ ...prev, [item.key]: !isOpen }));
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                      groupActive
+                        ? "bg-gray-900 text-white"
+                        : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                    }`}
+                    title={collapsed ? item.label : undefined}
+                  >
+                    <Icon size={17} className="flex-shrink-0" />
+                    {!collapsed && (
+                      <>
+                        <span className="flex-1 text-left font-medium">{item.label}</span>
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+                        />
+                      </>
+                    )}
+                  </button>
+                  {!collapsed && isOpen && (
+                    <ul className="mt-0.5 space-y-0.5">
+                      {item.children.map((child) => {
+                        const childActive = pathname === child.href;
+                        return (
+                          <li key={child.href}>
+                            <Link
+                              href={child.href}
+                              className={`flex items-center gap-2 pl-9 pr-3 py-2 rounded-lg text-[13px] transition-colors ${
+                                childActive
+                                  ? "bg-gray-50 font-semibold text-gray-900"
+                                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${
+                                  childActive ? "bg-gray-900" : "bg-gray-300"
+                                }`}
+                              />
+                              {child.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            }
+
+            const active =
+              item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
             return (
               <Link
-                key={href}
-                href={href}
+                key={item.href}
+                href={item.href}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors group ${
                   active
                     ? "bg-gray-900 text-white"
                     : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
                 }`}
-                title={collapsed ? label : undefined}
+                title={collapsed ? item.label : undefined}
               >
                 <Icon size={17} className="flex-shrink-0" />
-                {!collapsed && <span className="font-medium">{label}</span>}
+                {!collapsed && <span className="font-medium">{item.label}</span>}
               </Link>
             );
           })}
@@ -185,9 +277,7 @@ export default function DashboardLayout({ children }) {
         <header className="flex items-center justify-between px-6 py-4 bg-white border-b border-gray-100">
           <div>
             <h1 className="text-sm font-semibold text-gray-900">
-              {navItems.find((n) =>
-                n.href === "/dashboard" ? pathname === n.href : pathname.startsWith(n.href)
-              )?.label ?? "Dashboard"}
+              {resolveTitle(pathname)}
             </h1>
             <p className="text-xs text-gray-400 mt-0.5">VersePhone Management</p>
           </div>

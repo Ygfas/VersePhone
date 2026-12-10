@@ -1,214 +1,173 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Send, Bell, Smartphone, RefreshCw, Image as ImageIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, Plus, RefreshCw, Trash2, ArrowUpRight } from "lucide-react";
 
-const PRESETS = [
-  { label: "Pengumuman", title: "Pengumuman", body: "Ada informasi baru dari VersePhone. Ketuk untuk melihat detailnya." },
-  { label: "Update aplikasi", title: "Update tersedia", body: "Versi terbaru VersePhone sudah rilis. Perbarui app supaya tetap lancar." },
-  { label: "Maintenance", title: "Maintenance terjadwal", body: "Layanan sedang dalam perawatan. Kami kembali normal dalam waktu dekat." },
-  { label: "Promo", title: "Promo spesial hari ini", body: "Diskon menarik untuk produk pilihan. Cek sekarang sebelum kehabisan!" },
-];
+function formatDate(value) {
+  if (!value) return "-";
+  const d = new Date(String(value).replace(" ", "T") + "+07:00");
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
-const TARGETS = [
-  { value: "/", label: "Beranda" },
-  { value: "/notifikasi", label: "Halaman Notifikasi" },
-  { value: "/cart", label: "Keranjang" },
-  { value: "/history", label: "Riwayat Pesanan" },
-];
-
-export default function NotifikasiPage() {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [route, setRoute] = useState("/notifikasi");
-  const [devices, setDevices] = useState(null);
-  const [sending, setSending] = useState(false);
-  const [result, setResult] = useState(null);
+export default function NotifikasiListPage() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
-  const loadDevices = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const res = await fetch("/api/push/send");
-      const data = await res.json();
-      if (res.ok) setDevices(data.devices);
-      else setDevices(-1);
-    } catch (_) {
-      setDevices(-1);
+      const res = await fetch("/api/dashboard/pengumuman", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal memuat notifikasi.");
+      setItems(data.items || []);
+    } catch (e) {
+      setError(e.message || "Gagal memuat notifikasi.");
+    } finally {
+      setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetch("/api/push/send")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setDevices(d ? d.devices : -1))
-      .catch(() => setDevices(-1));
   }, []);
 
-  const handleSend = async () => {
-    setError("");
-    setResult(null);
-    if (!title.trim() || !body.trim()) {
-      setError("Judul dan pesan wajib diisi.");
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleDelete = async (item) => {
+    if (
+      !confirm(
+        `Hapus notifikasi "${item.title}"?\nNotifikasi ini juga hilang dari daftar Notifikasi di aplikasi pengguna.`
+      )
+    ) {
       return;
     }
-    if (!confirm(`Kirim notifikasi ke ${Math.max(0, devices ?? 0)} HP sekarang?`)) return;
-
-    setSending(true);
+    setDeletingId(item.id_pengumuman);
     try {
-      const res = await fetch("/api/push/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, body, route }),
+      const res = await fetch(`/api/dashboard/pengumuman?id=${item.id_pengumuman}`, {
+        method: "DELETE",
       });
-      const data = await res.json();
-      if (!res.ok) setError(data.error || "Gagal mengirim notifikasi.");
-      else {
-        setResult(data);
-        setDevices(data.devices - data.removed);
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus notifikasi.");
+      setItems((prev) => prev.filter((i) => i.id_pengumuman !== item.id_pengumuman));
     } catch (e) {
-      setError(e.message);
+      alert(e.message || "Gagal menghapus notifikasi.");
+    } finally {
+      setDeletingId(null);
     }
-    setSending(false);
   };
 
   return (
     <div className="p-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">Notifikasi HP</h1>
+          <h1 className="text-lg font-semibold text-gray-900">Notifikasi</h1>
           <p className="text-xs text-gray-400 mt-0.5">
-            Kirim pemberitahuan yang muncul di layar pengguna walau app sedang ditutup.
+            Semua notifikasi biasa yang sudah dikirim dan tampil di daftar Notifikasi aplikasi pengguna.
           </p>
         </div>
-        <button
-          onClick={loadDevices}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50"
-        >
-          <RefreshCw size={12} />{" "}
-          {devices === null
-            ? "Memuat..."
-            : devices < 0
-            ? "Gagal memuat"
-            : `${devices} HP terdaftar`}
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button
+            onClick={load}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50"
+          >
+            <RefreshCw size={12} /> {loading ? "Memuat..." : "Muat ulang"}
+          </button>
+          <Link
+            href="/dashboard/notifikasi/buat"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-gray-900 rounded-lg hover:bg-gray-800"
+          >
+            <Plus size={12} /> Buat Notifikasi
+          </Link>
+        </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
-        {/* Form */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5 space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            {PRESETS.map((p) => (
-              <button
-                key={p.label}
-                onClick={() => { setTitle(p.title); setBody(p.body); }}
-                className="px-3 py-1.5 text-xs rounded-full border border-gray-200 text-gray-600 hover:bg-gray-900 hover:text-white hover:border-gray-900 transition-colors"
-              >
-                {p.label}
-              </button>
+      {error && (
+        <div className="flex items-center justify-between gap-4 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-4 py-3">
+          <span>{error}</span>
+          <button onClick={load} className="font-medium underline">
+            Coba lagi
+          </button>
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+        {loading && items.length === 0 ? (
+          <div className="divide-y divide-gray-50">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="px-5 py-4 animate-pulse">
+                <div className="h-3 w-40 bg-gray-100 rounded" />
+                <div className="h-2.5 w-72 bg-gray-50 rounded mt-2" />
+              </div>
             ))}
           </div>
-
-          <div>
-            <label className="text-xs font-medium text-gray-500">Judul</label>
-            <input
-              value={title}
-              maxLength={80}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Maintenance malam ini"
-              className="w-full mt-1 px-3 py-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:border-gray-400"
-            />
-            <div className="text-right text-[10px] text-gray-300 mt-0.5">{title.length}/80</div>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-gray-500">Pesan</label>
-            <textarea
-              value={body}
-              maxLength={220}
-              rows={4}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Tulis pemberitahuan singkat..."
-              className="w-full mt-1 px-3 py-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:border-gray-400 resize-none"
-            />
-            <div className="text-right text-[10px] text-gray-300 mt-0.5">{body.length}/220</div>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-gray-500">Dibuka ke halaman</label>
-            <select
-              value={route}
-              onChange={(e) => setRoute(e.target.value)}
-              className="w-full mt-1 px-3 py-2.5 text-sm border border-gray-200 rounded-lg outline-none focus:border-gray-400 bg-white"
+        ) : items.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <div className="mx-auto w-11 h-11 rounded-full bg-gray-50 flex items-center justify-center">
+              <Bell size={18} className="text-gray-300" />
+            </div>
+            <p className="text-sm font-medium text-gray-700 mt-3">Belum ada notifikasi biasa</p>
+            <p className="text-xs text-gray-400 mt-1">
+              Notifikasi biasa adalah pengumuman yang muncul di daftar Notifikasi app pengguna.
+            </p>
+            <Link
+              href="/dashboard/notifikasi/buat"
+              className="inline-flex items-center gap-1.5 mt-4 px-3 py-2 text-xs font-medium text-white bg-gray-900 rounded-lg hover:bg-gray-800"
             >
-              {TARGETS.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
-              ))}
-            </select>
+              <Plus size={12} /> Buat notifikasi pertama
+            </Link>
           </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-gray-400">
-            <ImageIcon size={12} /> Logo toko otomatis ikut tampil di notifikasi.
-          </div>
-
-          <button
-            onClick={handleSend}
-            disabled={sending}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-800 disabled:opacity-50"
-          >
-            <Send size={14} /> {sending ? "Mengirim..." : "Kirim ke semua HP"}
-          </button>
-
-          {error && <div className="text-xs text-red-500 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
-
-          {result && (
-            <div className="text-xs rounded-lg px-3 py-2 bg-green-50 text-green-700 space-y-0.5">
-              <div className="font-medium">
-                {result.devices > 0
-                  ? `Terkirim ke ${result.sent} dari ${result.devices} HP.`
-                  : "Pengumuman tersimpan."}
-              </div>
-              {result.devices === 0 && (
-                <div className="text-gray-500">
-                  Belum ada HP dengan izin notifikasi — pengumuman tetap tampil di daftar notifikasi app.
+        ) : (
+          <ul className="divide-y divide-gray-50">
+            {items.map((item) => (
+              <li key={item.id_pengumuman} className="flex items-start gap-3 px-5 py-4">
+                <div className="mt-0.5 flex-shrink-0 w-8 h-8 rounded-full bg-green-50 flex items-center justify-center">
+                  <Bell size={14} className="text-green-600" />
                 </div>
-              )}
-              {result.devices > 0 && result.failed > 0 && (
-                <div className="text-amber-600">{result.failed} gagal terkirim.</div>
-              )}
-              {result.removed > 0 && <div className="text-gray-500">{result.removed} token mati dibersihkan.</div>}
-              {result.errors?.length > 0 && <div className="text-gray-500">Info: {result.errors.join(", ")}</div>}
-            </div>
-          )}
-        </div>
-
-        {/* Pratinjau */}
-        <div className="bg-white rounded-xl border border-gray-100 p-5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-gray-500 mb-4">
-            <Smartphone size={13} /> Pratinjau di HP
-          </div>
-          <div className="rounded-2xl bg-gray-900 p-3">
-            <div className="flex items-start gap-2.5 bg-white/95 rounded-xl px-3 py-2.5 shadow">
-              <img src="/brand/verse-logo.png" alt="VersePhone" className="w-9 h-9 rounded-lg object-contain bg-white flex-shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between text-[10px] text-gray-400">
-                  <span className="font-medium text-gray-500">versephone</span>
-                  <span>sekarang</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-medium text-gray-900 truncate">{item.title}</p>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                      {item.route || "/notifikasi"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{item.body}</p>
+                  <p className="text-[10px] text-gray-400 mt-1.5">{formatDate(item.created_at)}</p>
                 </div>
-                <div className="text-[13px] font-semibold text-gray-900 line-clamp-1">
-                  {title || "Judul notifikasi"}
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <Link
+                    href="/dashboard/notifikasi/buat"
+                    title="Buat notifikasi baru"
+                    className="p-2 rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-900"
+                  >
+                    <ArrowUpRight size={14} />
+                  </Link>
+                  <button
+                    onClick={() => handleDelete(item)}
+                    disabled={deletingId === item.id_pengumuman}
+                    title="Hapus notifikasi"
+                    className="p-2 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
-                <div className="text-[12px] text-gray-600 line-clamp-2">
-                  {body || "Isi pesan akan muncul di sini saat admin mengirim notifikasi."}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 text-[11px] text-gray-400 space-y-1">
-            <div className="flex items-center gap-1.5"><Bell size={11} /> Muncul sebagai banner di layar walau app ditutup.</div>
-            <div>HP harus punya app versi APK yang sudah diizinkan mengirim notifikasi.</div>
-          </div>
-        </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+
+      <p className="text-[11px] text-gray-400">
+        {items.length > 0 ? `${items.length} notifikasi tersimpan. ` : ""}
+        Ingin notifikasi muncul sebagai banner di HP? Kirim dari menu Buat Notifikasi.
+      </p>
     </div>
   );
 }
