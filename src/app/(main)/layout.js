@@ -4,7 +4,8 @@ import Navbar from "@/components/main/navbar";
 import { InteractiveFooter } from "@/components/main/footer";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import { ProgressiveBlur } from "@/components/ui/progressive-blur";
-import { cookies } from "next/headers"; // 1. Import cookies
+import { cookies } from "next/headers";
+import { verifyAuthToken } from "@/lib/auth-token";
 
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -20,10 +21,10 @@ export const metadata = {
 
 
 export default async function RootLayout({ children }) {
-  // 2. Ambil data session dari cookie di sisi server
+  // 2. Ambil data session dari cookie di sisi server (token bertanda tangan;
+  // cookie rusak/dipalsukan cukup dianggap belum login, bukan bikin 500).
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("user_session")?.value;
-  const user = sessionCookie ? JSON.parse(sessionCookie) : null;
+  const user = verifyAuthToken(cookieStore.get("user_session")?.value);
 
   return (
     <html lang="en" className="scroll-smooth">

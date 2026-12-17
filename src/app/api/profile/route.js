@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import pool from "@/lib/db";
 import { getSessionUser, signAuthToken } from "@/lib/admin-auth";
+import { sessionCookieOptions } from "@/lib/auth-token";
 
 export const dynamic = "force-dynamic";
 
@@ -87,13 +88,7 @@ export async function PUT(req) {
 
     // Sinkronkan cookie sesi web dengan data profil terbaru
     const cookieStore = await cookies();
-    cookieStore.set("user_session", JSON.stringify(user), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24,
-      path: "/",
-    });
+    cookieStore.set("user_session", token, sessionCookieOptions());
 
     return NextResponse.json({ user, token, message: "Profil berhasil diperbarui." });
   } catch (e) {

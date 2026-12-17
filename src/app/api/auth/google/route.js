@@ -4,6 +4,7 @@ import pool from "@/lib/db";
 import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
 import { signAuthToken } from "@/lib/admin-auth";
+import { sessionCookieOptions } from "@/lib/auth-token";
 import { peekState, saveState } from "@/lib/google-oauth-state";
 
 const GOOGLE_CLIENT_ID =
@@ -93,16 +94,9 @@ export async function POST(request) {
     };
 
     // Cookie untuk klien web (React Native memakai token Bearer di bawah).
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", JSON.stringify(userData), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30,
-      path: "/",
-    });
-
     const token = signAuthToken(userData);
+    const cookieStore = await cookies();
+    cookieStore.set("user_session", token, sessionCookieOptions());
 
     // Simpan sesi untuk aplikasi mobile; diambil lewat
     // GET /api/auth/google/session?state=...

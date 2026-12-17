@@ -4,6 +4,8 @@ import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers"; // Ditambahkan untuk mengatur session cookie
 import { signAuthToken } from "@/lib/admin-auth";
+import { sessionCookieOptions } from "@/lib/auth-token";
+import { ipOf, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request) {
   try {
@@ -13,6 +15,14 @@ export async function POST(request) {
       return NextResponse.json(
         { message: "Email/Username dan password wajib diisi!" },
         { status: 400 }
+      );
+    }
+
+    const rl = await rateLimit(`login:${ipOf(request)}`, 5, 60);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { message: "Terlalu banyak percobaan login. Coba lagi sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }
       );
     }
 
@@ -62,17 +72,12 @@ export async function POST(request) {
       role: (user.role || 'user').toLowerCase(),
     };
 
-    // Set cookie secara HTTP-Only agar aman dari XSS dan bisa dibaca oleh server untuk validasi Payment
-    const cookieStore = await cookies();
-    cookieStore.set("user_session", JSON.stringify(userData), {
-      httpOnly: true, // Tidak bisa dibaca lewat javascript client-side (Aman!)
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24, // Berlaku selama 1 hari (dalam detik)
-      path: "/",
-    });
-
+    // Cookie httpOnly berisi token bertanda tangan (bukan JSON polos) supaya
+    // tidak bisa dipalsukan dari browser dan tetap bisa diverifikasi server.
     const token = signAuthToken(userData);
+
+    const cookieStore = await cookies();
+    cookieStore.set("user_session", token, sessionCookieOptions());
 
     return NextResponse.json(
       {

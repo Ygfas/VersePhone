@@ -3,11 +3,11 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ShineBorder } from "@/components/ui/shine-border";
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-export default function LoginForm() {
+function LoginForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -165,5 +165,14 @@ export default function LoginForm() {
                 <ShineBorder duration={8} size={200} shineColor={["#A07CFE", "#FE8FB5", "#FFBE7B"]} />
             </div>
         </div>
+    );
+}
+
+// useSearchParams() wajib di dalam Suspense agar halaman bisa diprerender.
+export default function LoginPage() {
+    return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Memuat...</div>}>
+            <LoginForm />
+        </Suspense>
     );
 }
