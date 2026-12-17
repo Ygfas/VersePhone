@@ -3,7 +3,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Carousel, Card } from "@/components/ui/apple-cards-carousel";
 import { WobbleCard } from "../ui/wobble-card";
 import { MediaModal } from "../ui/media-modal";
-import FramerDraggableCarousel from "../ui/carousel";
+import dynamic from "next/dynamic";
+
+const FramerDraggableCarousel = dynamic(() => import("../ui/carousel"), { ssr: false });
 import { DiaTextReveal } from "../ui/dia-text-reveal";
 import SpotlightCard from "../ui/SpotlightCard";
 import Image from "next/image";
@@ -66,7 +68,7 @@ export default function Content() {
         return artikelList.map((item, index) => ({
             category: "Artikel Terbaru",
             title: item.judul,
-            description: item.konten.substring(0, 100) + "...",
+            description: String(item.konten || "").substring(0, 100) + "...",
             src: item.gambar_artikel,
             source: item.sumber,
             content: (

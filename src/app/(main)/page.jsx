@@ -22,7 +22,7 @@ export default function Home() {
       <div className="relative w-full">
        
       </div>
-          <div className="sm:h-[4600px]  xl:h-[4600px] 2xl:h-[4800px] h-[4300px]">
+          <div className="relative">
            
             <Hero />
             <Content />

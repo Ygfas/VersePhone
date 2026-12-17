@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import Image from "next/image"
 import { motion, AnimatePresence } from "framer-motion"
 import FilterBrandItems from "@/components/ui/filter-items"
 import { formatPrice } from "@/lib/products"
@@ -35,7 +36,7 @@ export default function Products() {
                             price: parseFloat(item.harga) * 1000000,
                             originalPrice: parseFloat(item.harga) * 1000000,
                             stock: item.stok !== undefined && item.stok !== null ? item.stok : 0,
-                            image: item.gambar ? `data:image/jpeg;base64,${item.gambar}` : "/placeholder.png"
+                            image: item.gambar || "/placeholder.png"
                         }
                     })
                     setProductList(formattedData)
@@ -91,13 +92,16 @@ export default function Products() {
                                         className="relative bg-white dark:bg-neutral-900 border border-slate-200/60 dark:border-white/5 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] rounded-[24px] overflow-hidden cursor-pointer"
                                     >
                                         <figure className="relative w-full bg-slate-50 dark:bg-neutral-800/50 flex justify-center p-8 overflow-hidden">
-                                            <motion.img
-                                                whileHover={{ scale: 1.08 }}
-                                                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                                                src={item.image}
-                                                alt={item.title}
-                                                className="rounded-lg object-contain lg:max-h-[240px] max-h-36 drop-shadow-xl"
-                                            />
+                                            <div className="flex justify-center transition-transform duration-500 group-hover:scale-[1.06]">
+                                                <Image
+                                                    src={item.image}
+                                                    alt={item.title}
+                                                    width={360}
+                                                    height={240}
+                                                    sizes="(max-width: 768px) 45vw, 30vw"
+                                                    className="rounded-lg object-contain lg:max-h-[240px] max-h-36 w-auto drop-shadow-xl"
+                                                />
+                                            </div>
                                         </figure>
 
                                         <div className="p-6">
