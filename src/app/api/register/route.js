@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import bcrypt from "bcryptjs"; // Ubah ke bcryptjs
+import { ipOf, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request) {
   try {
@@ -11,6 +12,14 @@ export async function POST(request) {
       return NextResponse.json(
         { error: "Semua data field wajib diisi!" },
         { status: 400 }
+      );
+    }
+
+    const rl = await rateLimit(`register:${ipOf(request)}`, 3, 600);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }
       );
     }
 

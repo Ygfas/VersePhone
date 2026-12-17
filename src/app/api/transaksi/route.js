@@ -1,16 +1,24 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { isImageHex, orderCreatedAtMs } from "@/lib/payment-sync";
+import { getSessionUser } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
-// ── GET: Ambil riwayat transaksi berdasarkan user ──
+// ── GET: Ambil riwayat transaksi milik user yang sedang login ──
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
-  const id_user = searchParams.get("id_user");
-  const username = searchParams.get("username");
-  const email = searchParams.get("email");
+  const session = await getSessionUser(req);
   const order_ids = searchParams.get("order_ids");
+
+  // Tamu boleh cek status lewat kode pesanan; selain itu wajib login.
+  if (!session && !order_ids) {
+    return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  }
+
+  // Admin boleh melihat user lain lewat ?id_user=; user biasa selalu milik sendiri.
+  const requested = searchParams.get("id_user");
+  const id_user = session?.role === "admin" ? requested : session?.id_user ?? null;
 
   try {
     let sql = `
@@ -150,6 +158,11 @@ export async function GET(req) {
 // ── PATCH: Konfirmasi pesanan (Diterima / Selesai oleh user) ──
 export async function PATCH(req) {
   try {
+    const session = await getSessionUser(req);
+    if (!session) {
+      return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+    }
+
     const body = await req.json();
     const { order_id, id_transaksi, status } = body;
 
@@ -170,14 +183,16 @@ export async function PATCH(req) {
       );
     }
 
+    // User biasa hanya boleh mengubah status pesanannya sendiri.
+    const ownOnly = session.role !== "admin";
     let sql = "";
     let params = [];
     if (order_id) {
-      sql = "UPDATE transaksi SET status = ? WHERE kode_transaksi = ?";
-      params = [newStatus, order_id];
+      sql = `UPDATE transaksi SET status = ? WHERE kode_transaksi = ?${ownOnly ? " AND id_user = ?" : ""}`;
+      params = ownOnly ? [newStatus, order_id, session.id_user] : [newStatus, order_id];
     } else {
-      sql = "UPDATE transaksi SET status = ? WHERE id_transaksi = ?";
-      params = [newStatus, id_transaksi];
+      sql = `UPDATE transaksi SET status = ? WHERE id_transaksi = ?${ownOnly ? " AND id_user = ?" : ""}`;
+      params = ownOnly ? [newStatus, id_transaksi, session.id_user] : [newStatus, id_transaksi];
     }
 
     const [result] = await pool.query(sql, params);

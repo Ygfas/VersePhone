@@ -17,7 +17,9 @@ export async function GET(req) {
   try {
     await ensureAdminTables();
     const session = await getSessionUser(req);
-    const id_user = Number(searchParams.get("id_user")) || session?.id_user || null;
+    // Identitas selalu dari sesi (admin boleh pilih user lewat ?id_user=)
+    const requested = Number(searchParams.get("id_user")) || null;
+    const id_user = session?.role === "admin" ? requested : session?.id_user || null;
     const hasil = await validateVoucher(pool, { kode, subtotal, ongkir, id_user });
     if (!hasil.ok) {
       return NextResponse.json({ valid: false, error: hasil.error }, { status: 400 });

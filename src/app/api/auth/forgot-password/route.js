@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { sendPasswordOtpEmail } from "@/lib/mailer";
 import { ensurePasswordResetTable, generateOtp, hashOtp, otpExpiry } from "@/lib/password-reset";
+import { ipOf, rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,14 @@ export async function POST(request) {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
       return NextResponse.json({ error: "Format email tidak valid." }, { status: 400 });
+    }
+
+    const rl = await rateLimit(`forgot:${ipOf(request)}`, 3, 600);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan reset. Coba lagi nanti." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }
+      );
     }
 
     await ensurePasswordResetTable();
