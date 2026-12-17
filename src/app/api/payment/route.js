@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getSnapClient } from "@/lib/midtrans";
 import { jakartaNowSql, syncTransaction } from "@/lib/payment-sync";
 import { validateVoucher, recordVoucherClaim } from "@/lib/voucher";
+import { getSessionUser } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -515,6 +516,14 @@ export async function GET(req) {
 
     const trx = synced.trx;
 
+    // Bila ada sesi (web), hanya pemilik pesanan yang boleh membaca detail.
+    // Tanpa sesi (mobile memanggil status dengan kode pesanan saja) perilaku
+    // lama dipertahankan: kode transaksi berperan sebagai rahasia.
+    const session = await getSessionUser(req);
+    if (session && session.role !== "admin" && Number(trx.id_user) !== Number(session.id_user)) {
+      return NextResponse.json({ error: "Transaksi tidak ditemukan." }, { status: 404 });
+    }
+
     return NextResponse.json({
       success: true,
       order_id,
@@ -527,7 +536,8 @@ export async function GET(req) {
       within_window: synced.within_window,
       is_cod: synced.is_cod === true,
       metode: trx.metode ?? null,
-      id_user: trx.id_user ?? null,
+      // id_user hanya relevan untuk pemilik (sesi); jangan bocorkan tanpa sesi.
+      ...(session ? { id_user: trx.id_user ?? null } : {}),
       nama_produk: trx.nama_produk,
       harga: trx.harga,
       waktu_pembayaran: trx.created_sql,

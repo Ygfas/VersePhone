@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { reconcileTransactions } from "@/lib/payment-sync";
+import { getSessionUser } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * transaksi yang sebelumnya "Cancelled" padahal sudah dibayar akan otomatis
  * dipulihkan menjadi "Process" tanpa perlu disentuh manual.
  */
-async function reconcile({ id_user, order_ids, limit }) {
+async function reconcile({ id_user, order_ids, limit, authed }) {
   const connection = await pool.getConnection();
   try {
     const results = await reconcileTransactions(connection, {
@@ -23,11 +24,28 @@ async function reconcile({ id_user, order_ids, limit }) {
       success: true,
       checked: results.length,
       changed: results.filter((row) => row.changed).length,
-      results,
+      // Tanpa sesi, klien tidak boleh membaca isi pesanan orang lain.
+      // Aplikasi mobile hanya memakai angka checked/changed (isinya dibaca
+      // ulang lewat endpoint riwayat), jadi bentuk ini aman untuk keduanya.
+      ...(authed ? { results } : {}),
     });
   } finally {
     connection.release();
   }
+}
+
+/**
+ * Sesi jadi sumber identitas. Tanpa sesi (mobile memanggil sync tanpa token)
+ * id_user dari body masih dihormati agar rekonsiliasi tetap jalan, tetapi
+ * hasil detail disensor — lihat reconcile().
+ */
+async function scope(req, requested) {
+  const session = await getSessionUser(req);
+  const isAdmin = session?.role === "admin";
+  return {
+    id_user: session ? (isAdmin ? requested : session.id_user) : requested,
+    authed: Boolean(session),
+  };
 }
 
 function parseOrderIds(value) {
@@ -50,10 +68,12 @@ export async function POST(req) {
       body = {};
     }
 
+    const { id_user, authed } = await scope(req, body.id_user);
     return await reconcile({
-      id_user: body.id_user,
+      id_user,
       order_ids: parseOrderIds(body.order_ids),
       limit: body.limit,
+      authed,
     });
   } catch (error) {
     console.error("[POST /api/payment/sync] Error:", error.message);
@@ -64,10 +84,12 @@ export async function POST(req) {
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
+    const { id_user, authed } = await scope(req, searchParams.get("id_user"));
     return await reconcile({
-      id_user: searchParams.get("id_user"),
+      id_user,
       order_ids: parseOrderIds(searchParams.get("order_ids")),
       limit: searchParams.get("limit"),
+      authed,
     });
   } catch (error) {
     console.error("[GET /api/payment/sync] Error:", error.message);

@@ -51,8 +51,23 @@ export async function POST(request) {
     if (isBcryptHash) {
       isPasswordValid = await bcrypt.compare(password, user.password);
     } else {
-      // Fallback untuk akun lama di DB yang pakai plain text
+      // Fallback akun lama (password masih plaintext di DB). Begitu cocok,
+      // langsung di-hash dan disimpan ulang: setelah user ini login sekali,
+      // baris tersebut tidak lagi menyimpan kredensial plaintext.
       isPasswordValid = password === user.password;
+
+      if (isPasswordValid) {
+        try {
+          const upgraded = await bcrypt.hash(password, 10);
+          await pool.query("UPDATE `user` SET password = ? WHERE id_user = ?", [
+            upgraded,
+            user.id_user,
+          ]);
+          console.log(`[login] password akun lama di-hash ulang (id_user=${user.id_user})`);
+        } catch (e) {
+          console.warn("[login] gagal rehash password lama:", e.message);
+        }
+      }
     }
 
     if (!isPasswordValid) {
