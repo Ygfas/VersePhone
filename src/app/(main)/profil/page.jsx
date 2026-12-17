@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function ProfilPage() {
   const [form, setForm] = useState({ username: "", email: "", no_hp: "" });
+  const [foto, setFoto] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -13,11 +16,44 @@ export default function ProfilPage() {
       .then((d) => {
         if (d?.user) {
           setForm({ username: d.user.username || "", email: d.user.email || "", no_hp: d.user.no_hp || "" });
+          setFoto(d.user.foto_profile || null);
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  const uploadFoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setStatus("Mengunggah foto…");
+    const fd = new FormData();
+    fd.append("foto", file);
+    const res = await fetch("/api/profile/photo", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setFoto(data.user?.foto_profile || null);
+      setStatus("Foto profil diperbarui.");
+    } else {
+      setStatus(data.error || "Gagal mengunggah foto.");
+    }
+    setUploading(false);
+  };
+
+  const hapusFoto = async () => {
+    setUploading(true);
+    const res = await fetch("/api/profile/photo", { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setFoto(null);
+      setStatus("Foto profil dihapus.");
+    } else {
+      setStatus(data.error || "Gagal menghapus foto.");
+    }
+    setUploading(false);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -38,6 +74,27 @@ export default function ProfilPage() {
       <h1 className="text-3xl font-black tracking-tighter mb-8">Profil Saya</h1>
 
       <form onSubmit={submit} className="bg-white dark:bg-neutral-900 rounded-[24px] p-6 border border-slate-200/70 dark:border-white/10 max-w-xl space-y-4">
+        <div className="flex items-center gap-4">
+          <div className="w-20 h-20 rounded-full overflow-hidden bg-muted flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/10">
+            {foto ? (
+              <Image src={foto} alt="Foto profil" width={80} height={80} className="object-cover w-full h-full" />
+            ) : (
+              <span className="text-2xl font-black text-muted-foreground">{(form.username || "?").slice(0, 1).toUpperCase()}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="px-4 py-2 rounded-xl border border-input text-sm font-bold cursor-pointer hover:bg-muted">
+              {uploading ? "Memproses…" : foto ? "Ganti foto" : "Unggah foto"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadFoto} disabled={uploading} />
+            </label>
+            {foto && (
+              <button type="button" onClick={hapusFoto} disabled={uploading} className="text-sm font-semibold text-red-600">
+                Hapus foto
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-[11px] text-muted-foreground">JPG/PNG/WEBP maksimal 2 MB.</p>
         <div>
           <label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Username</label>
           <input
