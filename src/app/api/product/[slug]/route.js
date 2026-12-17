@@ -31,13 +31,17 @@ export async function GET(request, { params }) {
 
     const product = {
       id: data.id_produk,
+      // Dipakai tombol "Masuk keranjang" (cart_item.id_detail_produk).
+      id_detail_produk: data.id_detail_produk,
       title: data.jenis || data.nama,
       brand: data.nama,
       price: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       originalPrice: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       stock: data.stok !== undefined && data.stok !== null ? parseInt(data.stok, 10) : 0,
       image: data.id_produk ? `/api/product/image/${data.id_produk}` : '/placeholder.png',
-      colors: data.warna ? data.warna.split(",").map((c) => c.trim()) : [],
+      colors: data.warna
+        ? data.warna.replace(/^warna\s*/i, "").split(",").map((c) => c.trim()).filter(Boolean)
+        : [],
       storage: data.ROM ? [data.ROM] : [],
       specs: {
         ...(data.jenis && { "Model/Jenis": data.jenis }),

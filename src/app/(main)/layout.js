@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "../globals.css";
 import Navbar from "@/components/main/navbar";
+import CartHydrator from "@/components/main/cart-hydrator";
 import { InteractiveFooter } from "@/components/main/footer";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import { ProgressiveBlur } from "@/components/ui/progressive-blur";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }) {
 
         {/* 3. Oper data user ke komponen Navbar */}
         <Navbar user={user} />
+        <CartHydrator user={user} />
 
             <main className="flex-grow">
                 {children}

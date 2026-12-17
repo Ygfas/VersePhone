@@ -2,6 +2,7 @@
 // app/products/[slug]/ProductDetailContent.jsx
 
 import { useState, useEffect } from "react"
+import { addItem } from "@/lib/cart-store"
 import { useParams, useRouter, usePathname } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion" // Tambahkan AnimatePresence
 import { formatPrice } from "@/lib/products"
@@ -21,6 +22,7 @@ export default function ProductDetailContent({ user: serverUser }) {
     
     // State baru untuk mengontrol notifikasi custom
     const [showAuthAlert, setShowAuthAlert] = useState(false)
+    const [cartNote, setCartNote] = useState("")
 
     useEffect(() => {
         setUser(serverUser)
@@ -80,6 +82,31 @@ export default function ProductDetailContent({ user: serverUser }) {
         })
 
         router.push(`/payment?${query.toString()}`)
+    }
+
+    const handleAddToCart = async () => {
+        if (!user) {
+            setShowAuthAlert(true)
+            setTimeout(() => {
+                setShowAuthAlert(false)
+                router.push(`/login?callbackUrl=${encodeURIComponent(pathname)}`)
+            }, 2000)
+            return
+        }
+        if (!product?.id_detail_produk) return
+
+        await addItem({
+            id_detail_produk: product.id_detail_produk,
+            nama_produk: product.title,
+            brand: product.brand,
+            harga: product.price,
+            image: product.image,
+            RAM: String(selectedRAM).replace(" GB", ""),
+            ROM: selectedStorage,
+            warna: selectedColor,
+        })
+        setCartNote("Masuk keranjang")
+        setTimeout(() => setCartNote(""), 2000)
     }
 
     const handleShare = async () => {
@@ -268,6 +295,15 @@ export default function ProductDetailContent({ user: serverUser }) {
                                     Beli Sekarang
                                 </motion.button>
                             </motion.div>
+                            <div className="flex justify-center">
+                                <button
+                                    onClick={handleAddToCart}
+                                    disabled={showAuthAlert}
+                                    className="w-full md:w-[25vw] rounded-2xl border border-blue-600 py-4 font-bold text-blue-600 transition-all hover:bg-blue-50 active:scale-[0.98] disabled:opacity-70"
+                                >
+                                    {cartNote || "Masuk Keranjang"}
+                                </button>
+                            </div>
                             <div className="grid grid-cols-1 gap-3">
                                 <button
                                     onClick={handleShare}
