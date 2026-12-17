@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { verifyAuthToken } from '@/lib/auth-token';
 
@@ -29,6 +30,31 @@ export function proxy(request) {
     return res;
   }
 
+  // CSP dengan nonce per-request untuk halaman (Next otomatis memasang nonce di script-nya).
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const isDev = process.env.NODE_ENV === 'development';
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://images.unsplash.com https://image.thum.io",
+    "font-src 'self' data:",
+    `connect-src 'self'${isDev ? ' ws: http://localhost:*' : ''}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; ');
+
+  const cspRequestHeaders = new Headers(request.headers);
+  cspRequestHeaders.set('x-nonce', nonce);
+  cspRequestHeaders.set('Content-Security-Policy', csp);
+  const pageNext = () => {
+    const res = NextResponse.next({ request: { headers: cspRequestHeaders } });
+    res.headers.set('Content-Security-Policy', csp);
+    return res;
+  };
+
   // 2. Verifikasi sesi dari cookie httpOnly (token HMAC, bukan JSON polos)
   const user = verifyAuthToken(request.cookies.get('user_session')?.value);
   const isAdmin = user?.role === 'admin';
@@ -54,7 +80,7 @@ export function proxy(request) {
   }
 
   // Jika semua pengecekan aman, izinkan user mengakses halaman yang dituju
-  return NextResponse.next();
+  return pageNext();
 }
 
 // Tentukan rute mana saja yang HARUS melewati "satpam" (middleware) ini
@@ -62,15 +88,7 @@ export const config = {
   // matcher: Memfilter agar middleware tidak dijalankan di file gambar, css, atau api internal
   matcher: [
     '/api/:path*',
-    '/dashboard/:path*', 
-    '/login', 
-    '/register',
-    '/checkout',
-    '/riwayat',
-    '/riwayat/:path*',
-    '/profil',
-    '/alamat',
-    '/wishlist',
-    '/notifikasi'
+    // semua halaman (kecuali aset statis & upload) agar CSP terpasang di setiap halaman
+    '/((?!api|_next/static|_next/image|favicon.ico|uploads|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|css|js|map|txt|xml|woff2?)$).*)',
   ],
 };
