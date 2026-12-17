@@ -23,6 +23,35 @@ export default function ProductDetailContent({ user: serverUser }) {
     // State baru untuk mengontrol notifikasi custom
     const [showAuthAlert, setShowAuthAlert] = useState(false)
     const [cartNote, setCartNote] = useState("")
+    const [wished, setWished] = useState(false)
+
+    // Status wishlist awal (kalau login).
+    useEffect(() => {
+        if (!user || !product?.id) return
+        fetch("/api/wishlist")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((rows) => setWished(Array.isArray(rows) && rows.some((x) => x.id_produk === product.id)))
+            .catch(() => {})
+    }, [user, product?.id])
+
+    const toggleWishlist = async () => {
+        if (!user) {
+            router.push(`/login?callbackUrl=${encodeURIComponent(pathname)}`)
+            return
+        }
+        if (!product?.id) return
+        if (wished) {
+            await fetch(`/api/wishlist?id_produk=${product.id}`, { method: "DELETE" })
+            setWished(false)
+        } else {
+            await fetch("/api/wishlist", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ id_produk: product.id }),
+            })
+            setWished(true)
+        }
+    }
 
     useEffect(() => {
         setUser(serverUser)
@@ -305,6 +334,12 @@ export default function ProductDetailContent({ user: serverUser }) {
                                 </button>
                             </div>
                             <div className="grid grid-cols-1 gap-3">
+                                <button
+                                    onClick={toggleWishlist}
+                                    className={"py-4 border rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-colors " + (wished ? "border-red-300 text-red-500 bg-red-50" : "border-slate-300 dark:border-white/10 dark:text-white hover:bg-slate-50 dark:hover:bg-neutral-800")}
+                                >
+                                    {wished ? "Hapus dari Wishlist" : "Simpan ke Wishlist"}
+                                </button>
                                 <button
                                     onClick={handleShare}
                                     className="py-4 border border-slate-300 dark:border-white/10 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 dark:text-white hover:bg-slate-50 dark:hover:bg-neutral-800 transition-colors"
