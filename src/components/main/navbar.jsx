@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { FloatingNav } from "@/components/ui/floating-navbar";
-import { IconHome, IconMessage, IconUser, IconBrandProducthunt } from "@tabler/icons-react";
+import { IconHome, IconMessage, IconUser, IconBrandProducthunt, IconNews } from "@tabler/icons-react";
 import { StickyBanner } from '../ui/sticky-banner';
 import Link from 'next/link';
 
@@ -27,6 +27,11 @@ const navItems = [
         name: "Contact",
         link: "/contacts",
         icon: <IconMessage className="h-4 w-4 text-neutral-500 dark:text-white" />,
+    },
+    {
+        name: "Artikel",
+        link: "/artikel",
+        icon: <IconNews className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
 ];
 
@@ -56,7 +61,7 @@ export default function Navbar({ user }) {
                 <StickyBanner className="bg-gradient-to-b from-red-400 to-red-600 z-[60]">
                     <p className="mx-0 max-w-[90%] text-white drop-shadow-md md:text-xl">
                         Temukan pengalaman baru dengan smartphone terbaru kami... {''}
-                        <Link href="/product" className="transition duration-200  hover:underline">
+                        <Link href="/products" className="transition duration-200  hover:underline">
                             Baca selengkapnya
                         </Link>
                     </p>

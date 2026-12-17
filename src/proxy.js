@@ -48,7 +48,7 @@ export function proxy(request) {
   }
 
   // --- HALAMAN KHUSUS USER LOGIN ---
-  const userOnly = ['/checkout', '/riwayat', '/profil', '/alamat', '/wishlist'];
+  const userOnly = ['/checkout', '/riwayat', '/profil', '/alamat', '/wishlist', '/notifikasi'];
   if (userOnly.some((p) => path === p || path.startsWith(p + '/')) && !user) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
@@ -69,6 +69,7 @@ export const config = {
     '/riwayat',
     '/profil',
     '/alamat',
-    '/wishlist'
+    '/wishlist',
+    '/notifikasi'
   ],
 };
