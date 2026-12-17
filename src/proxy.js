@@ -67,6 +67,7 @@ export const config = {
     '/register',
     '/checkout',
     '/riwayat',
+    '/riwayat/:path*',
     '/profil',
     '/alamat',
     '/wishlist',

@@ -88,8 +88,8 @@ export default async function RiwayatPage() {
 
                 <div className="sm:text-right">
                   <p className="font-black text-blue-600">{rupiah(total)}</p>
-                  <Link href={`/payment?order_id=${encodeURIComponent(r.kode_transaksi)}`} className="text-xs font-semibold text-muted-foreground hover:text-blue-600">
-                    Lihat pembayaran
+                  <Link href={`/riwayat/${encodeURIComponent(r.kode_transaksi)}`} className="text-xs font-semibold text-muted-foreground hover:text-blue-600">
+                    Lihat detail
                   </Link>
                 </div>
               </div>
