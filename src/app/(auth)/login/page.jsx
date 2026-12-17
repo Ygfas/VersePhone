@@ -146,6 +146,10 @@ function LoginForm() {
                             </div>
                         </div>
 
+                        <div className="pt-3 text-right">
+                            <Link href="/lupa-password" className="text-xs font-semibold text-blue-600">Lupa password?</Link>
+                        </div>
+
                         {/* Footer Section */}
                         <div className="flex justify-between items-center pt-6 gap-2">
                             <Button type="submit" className="w-full" disabled={isLoading}>
