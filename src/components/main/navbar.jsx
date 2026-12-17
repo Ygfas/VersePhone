@@ -61,7 +61,7 @@ export default function Navbar({ user }) {
                 <StickyBanner className="bg-gradient-to-b from-red-400 to-red-600 z-[60]">
                     <p className="mx-0 max-w-[90%] text-white drop-shadow-md md:text-xl">
                         Temukan pengalaman baru dengan smartphone terbaru kami... {''}
-                        <Link href="/products" className="transition duration-200  hover:underline">
+                        <Link href="/promo" className="transition duration-200  hover:underline">
                             Baca selengkapnya
                         </Link>
                     </p>

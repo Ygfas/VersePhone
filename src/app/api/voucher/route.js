@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { ensureAdminTables } from "@/lib/db-init";
 import { getSessionUser } from "@/lib/admin-auth";
-import { validateVoucher } from "@/lib/voucher";
+import { todayJakarta, validateVoucher } from "@/lib/voucher";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,41 @@ export async function GET(req) {
 
   try {
     await ensureAdminTables();
+
+    // Mode daftar untuk halaman /promo: hanya voucher yang benar-benar bisa
+    // dipakai hari ini, tanpa kolom internal (id, terpakai) dan tanpa data user.
+    if (searchParams.get("all") === "1") {
+      const today = todayJakarta();
+      const [rows] = await pool.query(
+        `SELECT kode, tipe, nilai, min_belanja, maks_diskon, berakhir, reset_harian,
+                kuota, terpakai
+           FROM voucher
+          WHERE aktif = 1
+            AND (mulai IS NULL OR mulai <= ?)
+            AND (berakhir IS NULL OR berakhir >= ?)
+            AND (reset_harian = 1 OR kuota IS NULL OR terpakai < kuota)
+          ORDER BY id_voucher DESC
+          LIMIT 30`,
+        [today, today]
+      );
+
+      return NextResponse.json({
+        items: rows.map((v) => ({
+          kode: v.kode,
+          tipe: v.tipe,
+          nilai: Number(v.nilai),
+          min_belanja: Number(v.min_belanja || 0),
+          maks_diskon: v.maks_diskon == null ? null : Number(v.maks_diskon),
+          berakhir: v.berakhir,
+          reset_harian: Boolean(Number(v.reset_harian)),
+          sisa_kuota:
+            Number(v.reset_harian) || v.kuota == null
+              ? null
+              : Math.max(0, Number(v.kuota) - Number(v.terpakai)),
+        })),
+      });
+    }
+
     const session = await getSessionUser(req);
     // Identitas selalu dari sesi (admin boleh pilih user lewat ?id_user=)
     const requested = Number(searchParams.get("id_user")) || null;

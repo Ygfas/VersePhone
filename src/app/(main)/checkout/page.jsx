@@ -57,8 +57,35 @@ function CheckoutForm() {
       .catch(() => {});
   }, []);
 
+  const [voucherInput, setVoucherInput] = useState("");
+  const [voucher, setVoucher] = useState({ kode: "", diskon: 0, pesan: "" });
+  const [cek, setCek] = useState(false);
+
   const subtotal = lines.reduce((acc, i) => acc + i.harga * i.qty, 0);
-  const total = subtotal;
+  const total = Math.max(0, subtotal - voucher.diskon);
+
+  // Diskon dihitung server (validateVoucher); angka dari klien tidak dipercaya,
+  // /api/payment akan menghitung ulang saat pesanan dibuat.
+  const pakaiVoucher = async () => {
+    const kode = voucherInput.trim().toUpperCase();
+    if (!kode) return setVoucher({ kode: "", diskon: 0, pesan: "" });
+
+    setCek(true);
+    try {
+      const qs = new URLSearchParams({ kode, subtotal: String(subtotal), ongkir: "0" });
+      const res = await fetch(`/api/voucher?${qs}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.valid) {
+        setVoucher({ kode: "", diskon: 0, pesan: data.error || "Voucher tidak bisa dipakai." });
+        return;
+      }
+      setVoucher({ kode: data.kode, diskon: Number(data.diskon) || 0, pesan: "" });
+    } catch {
+      setVoucher({ kode: "", diskon: 0, pesan: "Gagal memeriksa voucher." });
+    } finally {
+      setCek(false);
+    }
+  };
 
   const pilihAlamat = (id) => {
     const a = alamatList.find((x) => String(x.id_alamat) === String(id));
@@ -93,7 +120,8 @@ function CheckoutForm() {
         price: total,
         shipping_cost: 0,
         admin_fee: 0,
-        discount: 0,
+        discount: voucher.diskon,
+        voucher_code: voucher.kode || undefined,
         id_user: user?.id_user,
         id_alamat: alamatList[0]?.id_alamat || null,
         items: lines.map((i) => ({
@@ -236,6 +264,42 @@ function CheckoutForm() {
             <span>Subtotal</span>
             <span>{rupiah(subtotal)}</span>
           </div>
+
+          <div className="mt-3">
+            <label htmlFor="voucher" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              Kode Voucher
+            </label>
+            <div className="flex gap-2 mt-1">
+              <input
+                id="voucher"
+                value={voucherInput}
+                onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                placeholder="mis. UIPONY1"
+                className="flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                onClick={pakaiVoucher}
+                disabled={cek}
+                className="px-4 rounded-xl border border-primary text-primary text-sm font-bold disabled:opacity-60"
+              >
+                {cek ? "…" : "Pakai"}
+              </button>
+            </div>
+            {voucher.pesan && <p className="text-xs text-red-600 font-semibold mt-1">{voucher.pesan}</p>}
+            {voucher.kode && (
+              <p className="text-xs text-emerald-600 font-semibold mt-1">
+                {voucher.kode} dipakai · hemat {rupiah(voucher.diskon)}
+              </p>
+            )}
+          </div>
+
+          {voucher.diskon > 0 && (
+            <div className="flex justify-between text-sm mt-2 text-emerald-600 font-semibold">
+              <span>Diskon</span>
+              <span>-{rupiah(voucher.diskon)}</span>
+            </div>
+          )}
           <div className="flex justify-between font-black text-lg mt-2">
             <span>Total</span>
             <span className="text-blue-600">{rupiah(total)}</span>
