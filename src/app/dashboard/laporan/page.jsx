@@ -28,7 +28,11 @@ export default function LaporanPage() {
     setLoading(false);
   }, [range]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // Ditunda satu tick agar setState awal di load() tidak sinkron di dalam effect.
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
   const exportExcel = async () => {
     const params = new URLSearchParams();

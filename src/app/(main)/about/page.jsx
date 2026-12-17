@@ -1,5 +1,6 @@
 'use client'
 import FlowingMenu from "@/components/ui/FlowingMenu"
+import Reveal from "@/components/ui/reveal"
 
 
 
@@ -31,9 +32,12 @@ export default function abouts(){
     ];
     return(
         <>
-            <h1 className="uppercase text-center text-4xl font-bold pt-2 pb-4">
-                Tentang
-            </h1>
+            <Reveal>
+                <h1 className="uppercase text-center text-4xl font-bold pt-2 pb-4">
+                    Tentang
+                </h1>
+            </Reveal>
+            <Reveal delay={0.1} y={40}>
             <div style={{ height: '600px', position: 'relative' }} className="mt-10">
 
                 <FlowingMenu items={demoItems}
@@ -45,6 +49,7 @@ export default function abouts(){
                     borderColor="#ffffff"
                 />
             </div>
+            </Reveal>
 
         </>
     )

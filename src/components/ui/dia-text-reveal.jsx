@@ -90,15 +90,10 @@ export function DiaTextReveal({
     texts,
   });
 
-  optsRef.current = {
-    colors,
-    textColor,
-    duration,
-    delay,
-    repeat,
-    repeatDelay,
-    texts,
-  };
+  // Ditulis setelah render (menulis ref saat render dilarang oleh react-hooks).
+  useEffect(() => {
+    optsRef.current = { colors, textColor, duration, delay, repeat, repeatDelay, texts };
+  }, [colors, textColor, duration, delay, repeat, repeatDelay, texts]);
 
   const indexRef = useRef(0);
   const timerRef = useRef(undefined);

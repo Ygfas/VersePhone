@@ -19,7 +19,8 @@ export const AnimatedThemeToggler = ({
   // 1. Sinkronisasi awal dengan class 'dark' pada <html>
   useEffect(() => {
     const root = document.documentElement;
-    setIsDark(root.classList.contains("dark"));
+    // Dibaca setelah effect selesai supaya tidak setState sinkron di dalam effect.
+    queueMicrotask(() => setIsDark(root.classList.contains("dark")));
 
     const observer = new MutationObserver(() => {
       setIsDark(root.classList.contains("dark"));

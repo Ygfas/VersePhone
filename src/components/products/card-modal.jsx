@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react';
+import { useMounted } from '@/hooks/use-mounted';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -12,12 +12,8 @@ import {
 } from '@/components/ui/dialog';
 
 export default function CardItems({ item }) {
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-    // HAPUS bagian body overflow hidden di sini agar tidak mengunci scroll saat page load
-  }, []);
+  // true hanya setelah hydration; tidak perlu effect setState.
+  const isClient = useMounted();
 
   if (!item || !isClient) return null;
 

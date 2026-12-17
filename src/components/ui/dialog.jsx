@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { createPortal } from 'react-dom';
+import { useMounted } from '@/hooks/use-mounted';
 import { XIcon } from 'lucide-react';
 
 const DialogContext = createContext(null);
@@ -50,9 +51,7 @@ export function DialogTrigger({ children, className, style }) {
 
 export function DialogContainer({ children }) {
     const { isOpen, setIsOpen, uniqueId } = useDialog();
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => setMounted(true), []);
+    const mounted = useMounted();
     if (!mounted) return null;
 
     return createPortal(

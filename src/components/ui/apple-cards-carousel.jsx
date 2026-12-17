@@ -26,21 +26,14 @@ export const Carousel = ({ items, initialScroll = 0 }) => {
   const [canScrollRight, setCanScrollRight] = React.useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  useEffect(() => {
-    if (carouselRef.current) {
-      carouselRef.current.scrollLeft = initialScroll;
-      checkScrollability();
-    }
-  }, [initialScroll]);
-
-  const checkScrollability = () => {
+  function checkScrollability() {
     if (carouselRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = carouselRef.current;
       // Gunakan toleransi 1px untuk pembulatan browser
       setCanScrollLeft(scrollLeft > 1);
       setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 1);
     }
-  };
+  }
 
   const scrollLeft = () => {
     if (carouselRef.current) {
@@ -53,6 +46,15 @@ export const Carousel = ({ items, initialScroll = 0 }) => {
       carouselRef.current.scrollBy({ left: 300, behavior: "smooth" });
     }
   };
+
+  // Dipasang setelah deklarasi fungsi supaya tidak dianggap memakai variabel
+  // sebelum deklarasinya.
+  useEffect(() => {
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = initialScroll;
+      checkScrollability();
+    }
+  }, [initialScroll]);
 
   const handleCardClose = (index) => {
     if (carouselRef.current) {
@@ -115,6 +117,17 @@ export const Card = ({
   const containerRef = useRef(null);
   const { onCardClose, currentIndex } = useContext(CarouselContext);
 
+  const handleOpen = () => {
+    setOpen(true);
+  };
+
+  function handleClose() {
+    setOpen(false);
+    onCardClose(index);
+  }
+
+  useOutsideClick(containerRef, () => handleClose());
+
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === "Escape") {
@@ -131,17 +144,6 @@ export const Card = ({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
-
-  useOutsideClick(containerRef, () => handleClose());
-
-  const handleOpen = () => {
-    setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-    onCardClose(index);
-  };
 
   return (
     <>
