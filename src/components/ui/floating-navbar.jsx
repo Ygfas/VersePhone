@@ -7,6 +7,7 @@ import { Menu, X, DoorOpenIcon, ArrowRight, User, LogOut, ShieldCheck, LogIn, Us
 import { useRouter } from "next/navigation";
 import { NavSearch } from "./floating-search";
 import { AnimatedThemeToggler } from "./animated-theme-toggler";
+import NavBadges from "./nav-badges";
 
 // Helper untuk membuat slug URL yang aman
 const createSlug = (text) => {
@@ -94,7 +95,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
                     >
                       <div className="w-full aspect-[3/4] rounded-[12px] bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center p-4">
                         <img
-                          src={hp.gambar?.startsWith("data:") ? hp.gambar : `data:image/jpeg;base64,${hp.gambar}`}
+                          src={hp.gambar || "/placeholder.png"}
                           alt={hp.jenis}
                           className="w-full h-full object-contain"
                         />
@@ -263,6 +264,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
               )}
             </button>
             <NavSearch />
+            <NavBadges user={user} className="scale-90 origin-left" />
           </div>
 
           {/* NAV ITEMS DESKTOP */}
@@ -293,6 +295,8 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
               onMouseEnter={() => setIsProfileOpen(true)}
               onMouseLeave={() => setIsProfileOpen(false)}
             >
+              <NavBadges user={user} className="mr-1" />
+
               <button
                 className={cn(
                   "flex items-center justify-center p-2.5 rounded-full shadow duration-200 transition-all cursor-pointer",
