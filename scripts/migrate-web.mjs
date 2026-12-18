@@ -42,6 +42,14 @@ const statements = [
      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
      PRIMARY KEY (id_user, id_produk)
    ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS order_item (
+     id_item INT AUTO_INCREMENT PRIMARY KEY,
+     id_transaksi INT NOT NULL,
+     id_detail_produk INT NOT NULL,
+     qty INT NOT NULL DEFAULT 1,
+     harga DECIMAL(15,2) NOT NULL DEFAULT 0,
+     KEY idx_order_item_trx (id_transaksi)
+   ) ENGINE=InnoDB`,
 ];
 
 for (const sql of statements) {

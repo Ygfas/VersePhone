@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import pool from "@/lib/db";
 
-export const revalidate = 120;
+export const dynamic = "force-dynamic";
 
 export default async function ArtikelPage() {
   const [rows] = await pool.query(

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: node scripts/verify-session.mjs
+
+      - name: Build
+        run: npm run build
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MYSQL_DATABASE: ci
+          AUTH_SECRET: ci-dummy-secret
+          NEXT_TELEMETRY_DISABLED: "1"

@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "reconcile": "node scripts/reconcile-payments.mjs",
-    "verify:api": "node --import ./scripts/esm-src-alias-register.mjs scripts/verify-dashboard-api.mjs"
+    "verify:api": "node --import ./scripts/esm-src-alias-register.mjs scripts/verify-dashboard-api.mjs",
+    "verify:smoke": "node scripts/verify-smoke.mjs"
   },
   "dependencies": {
     "@tabler/icons-react": "^3.40.0",

@@ -29,7 +29,7 @@ export default async function RiwayatPage() {
   }
 
   const [rows] = await pool.query(
-    `SELECT t.kode_transaksi, t.status, t.metode, t.qty, t.diskon, t.resi,
+    `SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode, t.qty, t.diskon, t.resi,
             dp.harga, dp.RAM, dp.ROM,
             p.id_produk, COALESCE(p.jenis, p.nama) AS nama_produk, p.nama AS brand
        FROM transaksi t
@@ -40,6 +40,25 @@ export default async function RiwayatPage() {
       LIMIT 50`,
     [user.id_user]
   );
+
+  // Rincian item per pesanan (fallback ke kolom transaksi lama bila order_item kosong).
+  const itemByTrx = new Map();
+  if (rows.length) {
+    const [itemRows] = await pool.query(
+      `SELECT oi.id_transaksi, oi.qty, oi.harga, dp.RAM, dp.ROM,
+              p.id_produk, p.nama AS brand, COALESCE(p.jenis, p.nama) AS nama_produk
+         FROM order_item oi
+         LEFT JOIN detail_produk dp ON dp.id_detail_produk = oi.id_detail_produk
+         LEFT JOIN produk p ON p.id_produk = dp.id_produk
+        WHERE oi.id_transaksi IN (?)
+        ORDER BY oi.id_item ASC`,
+      [rows.map((r) => r.id_transaksi)]
+    );
+    for (const it of itemRows) {
+      if (!itemByTrx.has(it.id_transaksi)) itemByTrx.set(it.id_transaksi, []);
+      itemByTrx.get(it.id_transaksi).push(it);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-neutral-950 px-4 py-10 sm:px-10 lg:px-20">
@@ -55,17 +74,24 @@ export default async function RiwayatPage() {
       ) : (
         <div className="space-y-4">
           {rows.map((r) => {
-            const total = Math.round(Number(r.harga || 0) * 1000000) * (Number(r.qty) || 1) - Number(r.diskon || 0);
+            const items = itemByTrx.get(r.id_transaksi) || [];
+            const total = items.length
+              ? items.reduce((acc, it) => acc + Number(it.harga || 0) * (Number(it.qty) || 1), 0) - Number(r.diskon || 0)
+              : Math.round(Number(r.harga || 0) * 1000000) * (Number(r.qty) || 1) - Number(r.diskon || 0);
+            const utama = items[0] || r;
+            const jumlahUnit = items.length
+              ? items.reduce((acc, it) => acc + (Number(it.qty) || 1), 0)
+              : Number(r.qty) || 1;
             return (
               <div
                 key={r.kode_transaksi}
                 className="bg-white dark:bg-neutral-900 rounded-[24px] p-5 border border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-4"
               >
                 <div className="w-16 h-16 rounded-xl bg-slate-50 dark:bg-neutral-800 p-1 flex items-center justify-center shrink-0">
-                  {r.id_produk ? (
+                  {utama.id_produk ? (
                     <Image
-                      src={`/api/product/image/${r.id_produk}`}
-                      alt={r.nama_produk || "Produk"}
+                      src={`/api/product/image/${utama.id_produk}`}
+                      alt={utama.nama_produk || "Produk"}
                       width={64}
                       height={64}
                       className="object-contain"
@@ -80,9 +106,12 @@ export default async function RiwayatPage() {
                     </span>
                     <span className="text-xs text-muted-foreground">{r.kode_transaksi}</span>
                   </div>
-                  <p className="font-bold truncate">{r.nama_produk || r.brand || "Pesanan"}</p>
+                  <p className="font-bold truncate">
+                    {utama.nama_produk || utama.brand || "Pesanan"}
+                    {items.length > 1 ? ` +${items.length - 1} produk lain` : ""}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    {[r.RAM && `${r.RAM}GB`, r.ROM, r.metode, r.qty && `${r.qty} unit`].filter(Boolean).join(" · ")}
+                    {[utama.RAM && `${utama.RAM}GB`, utama.ROM, r.metode, jumlahUnit && `${jumlahUnit} unit`].filter(Boolean).join(" · ")}
                   </p>
                 </div>
 

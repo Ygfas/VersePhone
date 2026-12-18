@@ -107,8 +107,8 @@ function CheckoutForm() {
 
     setSubmitting(true);
     try {
-      // Payload mengikuti kontrak yang sama dengan aplikasi mobile (satu order
-      // untuk item pertama; qty = total seluruh baris).
+      // Payload mengikuti kontrak mobile; rincian varian ditambah lewat
+      // id_detail_produk supaya order_item menyimpan item yang tepat.
       const first = lines[0];
       const payload = {
         id_produk: first.id_produk,
@@ -126,6 +126,7 @@ function CheckoutForm() {
         id_alamat: alamatList[0]?.id_alamat || null,
         items: lines.map((i) => ({
           id: i.id_produk,
+          id_detail_produk: i.id_detail_produk,
           name: i.nama_produk,
           price: i.harga,
           qty: i.qty,

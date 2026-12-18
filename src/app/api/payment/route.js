@@ -33,7 +33,7 @@ export async function POST(req) {
 
       const pid = Number(id_produk);
       const [detailRows] = await connection.query(
-        `SELECT id_detail_produk, stok FROM detail_produk 
+        `SELECT id_detail_produk, stok, harga FROM detail_produk 
          WHERE id_detail_produk = ? OR id_produk = ? 
          LIMIT 1 FOR UPDATE`,
         [pid, pid]
@@ -88,10 +88,14 @@ export async function POST(req) {
       );
 
       const kode_transaksi = `TRX-${Date.now()}`;
-      await connection.query(
+      const [trxResult] = await connection.query(
         `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran) 
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [validIdUser, kode_transaksi, "Pending", id_detail_produk, formResult.insertId, validIdalamat, bayarResult.insertId]
+      );
+      await connection.query(
+        "INSERT INTO order_item (id_transaksi, id_detail_produk, qty, harga) VALUES (?, ?, ?, ?)",
+        [trxResult.insertId, id_detail_produk, totalQty, Math.round(Number(detailRows[0].harga || 0) * 1000000)]
       );
 
       await connection.commit();
@@ -183,10 +187,51 @@ export async function POST(req) {
     }
 
     const detailRow = details[0];
-    if (detailRow.stok < 1) {
-      throw new Error(`Stok produk "${detailRow.nama || pid}" sudah habis.`);
-    }
 
+    // Resolve semua baris pesanan ke detail_produk (multi-item). Item web
+    // pengirim id_detail_produk; item mobile lama hanya kirim id/id_produk.
+    const rawItems =
+      Array.isArray(items) && items.length > 0
+        ? items
+        : [{ id: id_produk, name: detailRow.nama, price: Math.round(Number(price)), qty: 1 }];
+    const orderItems = [];
+    for (const it of rawItems) {
+      const qty = Math.min(99, Math.max(1, Number(it.qty) || 1));
+      const explicitDetail = Number(it.id_detail_produk) || null;
+      const rawId = Number(it.id) || null;
+      let itemRows = [];
+      if (explicitDetail) {
+        [itemRows] = await connection.query(
+          `SELECT dp.id_detail_produk, dp.id_produk, dp.stok, dp.harga, p.nama
+             FROM detail_produk dp
+             LEFT JOIN produk p ON dp.id_produk = p.id_produk
+            WHERE dp.id_detail_produk = ?
+            LIMIT 1 FOR UPDATE`,
+          [explicitDetail]
+        );
+      } else if (rawId) {
+        [itemRows] = await connection.query(
+          `SELECT dp.id_detail_produk, dp.id_produk, dp.stok, dp.harga, p.nama
+             FROM detail_produk dp
+             LEFT JOIN produk p ON dp.id_produk = p.id_produk
+            WHERE dp.id_detail_produk = ? OR dp.id_produk = ?
+            LIMIT 1 FOR UPDATE`,
+          [rawId, rawId]
+        );
+      }
+      if (itemRows.length === 0) {
+        throw new Error(`Produk dengan ID ${explicitDetail || rawId || "-"} tidak ditemukan.`);
+      }
+      const row = itemRows[0];
+      const harga = Math.round(Number(it.price ?? Number(row.harga || 0) * 1000000)) || 0;
+      orderItems.push({
+        id_detail_produk: row.id_detail_produk,
+        nama: it.name || row.nama || "Produk",
+        qty,
+        harga,
+        stok: Number(row.stok || 0),
+      });
+    }
     const id_detail_produk = detailRow.id_detail_produk;
     const order_id = `TRX-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -384,19 +429,27 @@ export async function POST(req) {
     }
 
     // Hitung total quantity dari items
-    const totalQty = items && items.length > 0
-      ? items.reduce((acc, i) => acc + (Number(i.qty) || 1), 0)
-      : 1;
+    const totalQty = orderItems.reduce((acc, i) => acc + i.qty, 0);
 
-    // Cek stok cukup untuk total quantity
-    if (detailRow.stok < totalQty) {
-      throw new Error(`Stok produk "${detailRow.nama || pid}" tidak cukup. Dibutuhkan: ${totalQty}, Tersedia: ${detailRow.stok}`);
+    // Cek & kurangi stok per varian (bukan hanya produk pertama).
+    const qtyByIdDetail = new Map();
+    for (const oi of orderItems) {
+      qtyByIdDetail.set(oi.id_detail_produk, (qtyByIdDetail.get(oi.id_detail_produk) || 0) + oi.qty);
     }
-
-    await connection.query(
-      "UPDATE detail_produk SET stok = GREATEST(0, stok - ?) WHERE id_detail_produk = ?",
-      [totalQty, id_detail_produk]
-    );
+    for (const oi of orderItems) {
+      const dibutuhkan = qtyByIdDetail.get(oi.id_detail_produk);
+      if (oi.stok < dibutuhkan) {
+        throw new Error(
+          `Stok produk "${oi.nama}" tidak cukup. Dibutuhkan: ${dibutuhkan}, Tersedia: ${oi.stok}`
+        );
+      }
+    }
+    for (const [idDetail, jumlah] of qtyByIdDetail) {
+      await connection.query(
+        "UPDATE detail_produk SET stok = GREATEST(0, stok - ?) WHERE id_detail_produk = ?",
+        [jumlah, idDetail]
+      );
+    }
 
     // Klaim kuota voucher di dalam transaksi yang sama; gagal = batalkan order.
     if (voucherInfo) {
@@ -459,6 +512,14 @@ export async function POST(req) {
         voucherInfo?.diskon || 0,
       ]
     );
+
+    // Simpan rincian semua item pesanan untuk riwayat/detail.
+    for (const oi of orderItems) {
+      await connection.query(
+        "INSERT INTO order_item (id_transaksi, id_detail_produk, qty, harga) VALUES (?, ?, ?, ?)",
+        [trxResult.insertId, oi.id_detail_produk, oi.qty, oi.harga]
+      );
+    }
 
     // Voucher harian: simpan klaim supaya pelanggan yang sama tidak bisa
     // memakainya dua kali di hari yang sama.

@@ -52,7 +52,20 @@ async function daftar(idProduk, idUser) {
      LIMIT 100`,
     [idProduk, idUser || 0]
   );
-  const mine = idUser ? rows.find((r) => r.id_user === idUser) || null : null;
+  // Ulasan milik sendiri di-query terpisah supaya tetap ketemu walau di luar LIMIT 100.
+  let mine = null;
+  if (idUser) {
+    const [mineRows] = await pool.query(
+      `SELECT r.id_review, r.rating, r.komentar, r.foto, r.status, r.created_at, r.updated_at,
+              r.id_user, u.username
+       FROM review_produk r
+       JOIN user u ON u.id_user = r.id_user
+       WHERE r.id_produk = ? AND r.id_user = ?
+       LIMIT 1`,
+      [idProduk, idUser]
+    );
+    mine = mineRows[0] || null;
+  }
   return { reviews: rows, mine };
 }
 
@@ -183,6 +196,42 @@ export async function POST(request) {
   } catch (error) {
     return NextResponse.json(
       { error: "Gagal menyimpan ulasan.", details: error.message },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request) {
+  const session = await getSessionUser(request);
+  if (!session) {
+    return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  try {
+    const product = await resolveProduct(searchParams.get("id"), searchParams.get("slug"));
+    if (!product) {
+      return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    }
+
+    const [rows] = await pool.query(
+      "SELECT id_review, foto FROM review_produk WHERE id_produk = ? AND id_user = ? LIMIT 1",
+      [product.id_produk, session.id_user]
+    );
+    if (rows.length === 0) {
+      return NextResponse.json({ error: "Ulasan tidak ditemukan." }, { status: 404 });
+    }
+
+    await pool.query("DELETE FROM review_produk WHERE id_review = ?", [rows[0].id_review]);
+    await removeFile(rows[0].foto);
+
+    return NextResponse.json(
+      { message: "Ulasan kamu sudah dihapus.", summary: await summary(product.id_produk) },
+      { status: 200 }
+    );
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Gagal menghapus ulasan.", details: error.message },
       { status: 500 }
     );
   }

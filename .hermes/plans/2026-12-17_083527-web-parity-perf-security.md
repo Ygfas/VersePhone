@@ -882,19 +882,22 @@ Definisi selesai satu task: gate lint+build hijau, smoke baris tabel di atas lol
 
 ## 13. Status eksekusi (diperbarui 2026-12-17)
 
-Sudah dikerjakan & di-commit (8 commit, `git log --oneline`):
-- sec: cookie sesi token HMAC, rate limit login/register/reset, IDOR transaksi/voucher ditutup, security header.
+Sudah dikerjakan & di-commit (`git log --oneline`):
+- sec: cookie sesi token HMAC, rate limit login/register/reset, IDOR transaksi/voucher ditutup, security header, CSP nonce.
 - fondasi: token brand #2196F3, `Reveal` scroll wrapper, lint 0 error, build hijau.
-- fitur: `/api/cart` + `/cart` berbasis DB, `/checkout`, `/riwayat`, `/profil`, `/alamat`, `/api/wishlist` + `/wishlist`, `/artikel` + `/artikel/[id]`, `/notifikasi`.
+- fitur: `/api/cart` + `/cart` berbasis DB, `/checkout`, `/riwayat` + detail pesanan, `/profil` + upload foto, `/alamat`, `/api/wishlist` + `/wishlist`, `/artikel` + `/artikel/[id]`, `/notifikasi` + badge navbar, `/promo` + voucher di checkout, `/lupa-password` OTP, badge keranjang.
 - perf: list produk tidak duplikat + cache CDN, home tanpa tinggi mati, next/image, dynamic import, sampah root dihapus.
 
-Belum dikerjakan / catatan:
-1. `/promo` (daftar voucher) belum dibuat — butuh mode `?all=1` di `/api/voucher`.
-2. Checkout multi-item: `/api/payment` masih membuat SATU transaksi per checkout (kontrak lama yang dipakai mobile). Web mengikuti kontrak itu; perbaikan benar = tabel `order_item`. Jangan diubah tanpa menyentuh mobile.
-3. CSP belum dipasang (butuh nonce inline script Next + snap.js Midtrans).
-4. `src/app/api/auth/google-token/route.js` memakai `jose` yang tidak ada di package.json — route lama, tidak dipakai web; biarkan atau hapus terpisah.
-5. Upload foto profil di web belum ada UI-nya (endpoint `/api/profile/photo` sudah ada).
-6. Kolom `warna` di DB berisi teks kotor ("Warna\tBlack, ...") — sudah dirapikan di API, idealnya data dibersihkan sekali di DB.
+Tambahan terbaru (belum di-commit):
+- Multi-item: tabel `order_item` (migrasi `scripts/migrate-web.mjs`), `/api/payment` menyimpan semua item + cek/kurangi stok per varian, `/riwayat` & `/riwayat/[kode]` menampilkan semua item (fallback pesanan lama tetap jalan).
+- CI: `.github/workflows/ci.yml` (lint + verify-session + build), `.env.example` lengkap, `scripts/verify-smoke.mjs` (`npm run verify:smoke`).
+- Halaman artikel dibuat `force-dynamic` supaya build tidak butuh DB (CI aman).
+
+Catatan sisa:
+1. Jalankan `node scripts/migrate-web.mjs` saat MySQL hidup agar tabel `order_item` dibuat.
+2. Deploy Vercel belum dilakukan (butuh akses akun/keys); CI sudah siap.
+3. Opsional: admin UI Pengguna/Pengaturan/Audit (API sudah ada), push browser (service worker), review UI publik.
+4. Kolom `warna` di DB berisi teks kotor ("Warna\tBlack, ...") — sudah dirapikan di API, idealnya data dibersihkan sekali di DB.
 
 ## 12. Urutan commit (ringkas)
 

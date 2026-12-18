@@ -24,9 +24,19 @@ export async function GET(request) {
        LIMIT 100`
     );
     const session = await getSessionUser(request).catch(() => null);
-    const mine = session
-      ? rows.find((r) => r.id_user === session.id_user) || null
-      : null;
+    // Query terpisah supaya ulasan milik user tetap ketemu walau di luar LIMIT 100.
+    let mine = null;
+    if (session) {
+      const [mineRows] = await pool.query(
+        `SELECT r.id_review, r.id_user, r.rating, r.komentar, r.created_at, u.username
+         FROM review_aplikasi r
+         JOIN user u ON u.id_user = r.id_user
+         WHERE r.id_user = ?
+         LIMIT 1`,
+        [session.id_user]
+      );
+      mine = mineRows[0] || null;
+    }
     return NextResponse.json(
       { summary: await ringkasan(), reviews: rows, mine },
       { status: 200 }
@@ -68,6 +78,32 @@ export async function POST(request) {
   } catch (error) {
     return NextResponse.json(
       { error: "Gagal menyimpan ulasan aplikasi.", details: error.message },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request) {
+  const session = await getSessionUser(request);
+  if (!session) {
+    return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  }
+
+  try {
+    const [result] = await pool.query(
+      "DELETE FROM review_aplikasi WHERE id_user = ?",
+      [session.id_user]
+    );
+    if (result.affectedRows === 0) {
+      return NextResponse.json({ error: "Penilaian tidak ditemukan." }, { status: 404 });
+    }
+    return NextResponse.json(
+      { message: "Penilaian kamu sudah dihapus.", summary: await ringkasan() },
+      { status: 200 }
+    );
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Gagal menghapus ulasan aplikasi.", details: error.message },
       { status: 500 }
     );
   }

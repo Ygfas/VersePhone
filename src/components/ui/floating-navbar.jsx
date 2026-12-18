@@ -249,7 +249,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
       </AnimatePresence>
 
       {/* Floating pill nav */}
-      <div className={cn("flex max-w-[95%] sm:max-w-fit fixed top-3 inset-x-0 mx-auto z-[40] items-center justify-center", className)}>
+      <div className={cn("flex max-w-[95%] sm:max-w-fit fixed top-[8vh] lg:top-[9vh] inset-x-0 mx-auto z-[40] items-center justify-center", className)}>
         <motion.div className="flex items-center justify-between sm:justify-center w-full gap-2 rounded-full border border-white/10 bg-white/80 px-3 py-1.5 shadow-lg shadow-black/10 backdrop-blur-md dark:border-white/10 dark:bg-black/50">
 
           {/* GRUP KIRI (Mobile Search & Hamburger) */}
@@ -291,7 +291,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
           {/* GRUP KANAN DESKTOP */}
           <div className="flex items-center gap-1 relative">
             <div
-              className="relative"
+              className="relative flex items-center"
               onMouseEnter={() => setIsProfileOpen(true)}
               onMouseLeave={() => setIsProfileOpen(false)}
             >
