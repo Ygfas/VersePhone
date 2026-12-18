@@ -142,6 +142,12 @@ export async function ensureAdminTables() {
            ADD COLUMN IF NOT EXISTS status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved'`
       );
 
+      // Deskripsi panjang produk (teks penjelasan di halaman detail).
+      await pool.query(
+        `ALTER TABLE produk
+           ADD COLUMN IF NOT EXISTS deskripsi LONGTEXT NULL`
+      );
+
 
       await pool
         .query(

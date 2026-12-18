@@ -15,7 +15,7 @@ export async function GET(req, { params }) {
   const { id } = await params;
   try {
     const [rows] = await pool.query(
-      `SELECT p.id_produk, p.nama, p.jenis,
+      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi,
               CASE WHEN p.gambar IS NOT NULL AND LENGTH(p.gambar) > 0 THEN 1 ELSE 0 END as has_image,
               d.id_detail_produk, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna, d.harga, d.stok,
               d.\`main camera\` as main_camera,
@@ -65,6 +65,8 @@ export async function PUT(req, { params }) {
     const battery = String(fd.get("battery") || "-").trim();
     const charging = String(fd.get("charging") || "-").trim();
     const os = String(fd.get("os") || "Android").trim();
+    const deskripsiRaw = String(fd.get("deskripsi") || "").trim();
+    const deskripsi = deskripsiRaw ? deskripsiRaw.slice(0, 8000) : null;
     const gambarFile = fd.get("gambar");
 
     if (nama.length < 2) {
@@ -102,13 +104,13 @@ export async function PUT(req, { params }) {
       }
       const buf = Buffer.from(await gambarFile.arrayBuffer());
       await connection.query(
-        "UPDATE produk SET nama=?, jenis=?, gambar=? WHERE id_produk=?",
-        [nama, jenis || nama, buf, id]
+        "UPDATE produk SET nama=?, jenis=?, deskripsi=?, gambar=? WHERE id_produk=?",
+        [nama, jenis || nama, deskripsi, buf, id]
       );
     } else {
       await connection.query(
-        "UPDATE produk SET nama=?, jenis=? WHERE id_produk=?",
-        [nama, jenis || nama, id]
+        "UPDATE produk SET nama=?, jenis=?, deskripsi=? WHERE id_produk=?",
+        [nama, jenis || nama, deskripsi, id]
       );
     }
 

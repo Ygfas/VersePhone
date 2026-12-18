@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
     // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok,
     // plus fallback id_produk untuk item wishlist lama yang tidak punya slug.
     const [rows] = await pool.query(
-      `SELECT p.id_produk, p.nama, p.jenis, d.*,
+      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, d.*,
          d.\`main camera\` AS main_camera, d.\`selfie camera\` AS selfie_camera
        FROM produk p
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
@@ -35,6 +35,7 @@ export async function GET(request, { params }) {
       id_detail_produk: data.id_detail_produk,
       title: data.jenis || data.nama,
       brand: data.nama,
+      deskripsi: data.deskripsi || '',
       price: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       originalPrice: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       stock: data.stok !== undefined && data.stok !== null ? parseInt(data.stok, 10) : 0,

@@ -55,7 +55,7 @@ export async function GET(req) {
       : "TO_BASE64(p.gambar) as gambar";
 
     let sql = `
-      SELECT p.id_produk, p.nama, d.harga, d.stok, d.id_detail_produk,
+      SELECT p.id_produk, p.nama, p.deskripsi, d.harga, d.stok, d.id_detail_produk,
              ${imageSelect},
              p.jenis, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
              d.\`main camera\` as main_camera,
@@ -126,6 +126,8 @@ export async function POST(req) {
     const battery = String(fd.get("battery") || "-").trim();
     const charging = String(fd.get("charging") || "-").trim();
     const os = String(fd.get("os") || "Android").trim();
+    const deskripsiRaw = String(fd.get("deskripsi") || "").trim();
+    const deskripsi = deskripsiRaw ? deskripsiRaw.slice(0, 8000) : null;
     const gambarFile = fd.get("gambar");
 
     if (nama.length < 2) {
@@ -155,8 +157,8 @@ export async function POST(req) {
     await connection.beginTransaction();
 
     const [produkResult] = await connection.query(
-      "INSERT INTO produk (nama, jenis, gambar) VALUES (?, ?, ?)",
-      [nama, jenis || nama, gambarBuffer]
+      "INSERT INTO produk (nama, jenis, deskripsi, gambar) VALUES (?, ?, ?, ?)",
+      [nama, jenis || nama, deskripsi, gambarBuffer]
     );
     const id_produk = produkResult.insertId;
 

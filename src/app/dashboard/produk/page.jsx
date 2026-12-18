@@ -7,6 +7,7 @@ const EMPTY_FORM = {
   nama: "", harga: "", stok: "",
   jenis: "", RAM: "", ROM: "", SOC: "", jaringan: "", warna: "",
   main_camera: "", selfie_camera: "", battery: "", charging: "", os: "",
+  deskripsi: "",
 };
 
 export default function ProdukPage() {
@@ -60,6 +61,7 @@ export default function ProdukPage() {
       SOC: r.SOC || "", jaringan: r.jaringan || "", warna: r.warna || "",
       main_camera: r.main_camera || "", selfie_camera: r.selfie_camera || "",
       battery: r.battery || "", charging: r.charging || "", os: r.os || "",
+      deskripsi: r.deskripsi || "",
     });
     setEditId(r.id_produk);
     setImageFile(null);
@@ -221,6 +223,16 @@ export default function ProdukPage() {
                     />
                   </div>
                 ))}
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-500 mb-1 block">Deskripsi Produk (teks panjang)</label>
+                  <textarea
+                    rows={5}
+                    value={form.deskripsi}
+                    onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
+                    placeholder="Penjelasan lengkap produk yang tampil di halaman detail aplikasi."
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                  />
+                </div>
                 <div className="col-span-2">
                   <label className="text-xs text-gray-500 mb-1 block">Gambar Produk</label>
                   <input

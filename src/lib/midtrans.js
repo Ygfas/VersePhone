@@ -5,12 +5,16 @@ export function getMidtransConfig() {
     process.env.MIDTRANS_SERVER_KEY ||
     process.env.server_key_sandbox ||
     process.env.server_key ||
-    "SB-Mid-server-ZTM0-aoX6d1E8srjtlvz3V3q";
+    "";
   const clientKey =
     process.env.MIDTRANS_CLIENT_KEY ||
     process.env.client_key_sandbox ||
     process.env.client_key ||
-    "Mid-client-sqsEjyXI3X-fN-nd";
+    "";
+
+  if (!serverKey) {
+    throw new Error("MIDTRANS_SERVER_KEY belum diatur di .env");
+  }
 
   // Auto-detection:
   // Midtrans Sandbox keys ALWAYS start with "SB-" (e.g. SB-Mid-server-...).
