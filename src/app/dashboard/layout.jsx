@@ -21,6 +21,7 @@ import {
   X,
   Check,
   LogOut,
+  Layers,
 } from "lucide-react";
 import "../globals.css";
 
@@ -29,6 +30,7 @@ const navItems = [
   { href: "/dashboard/invoice", label: "Invoice", icon: FileText },
   { href: "/dashboard/pembayaran", label: "Pembayaran", icon: CreditCard },
   { href: "/dashboard/produk", label: "Produk", icon: Package },
+  { href: "/dashboard/brand", label: "Brand", icon: Layers },
   { href: "/dashboard/voucher", label: "Voucher", icon: Tag },
   { href: "/dashboard/review", label: "Ulasan", icon: MessageSquare },
   { href: "/dashboard/carousel", label: "Carousel", icon: Images },

@@ -147,7 +147,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 180, mass: 0.8 }}
-              className="fixed inset-y-0 left-0 z-[100] w-[85%] bg-white dark:bg-neutral-950 p-6 shadow-[20px_0_60px_-15px_rgba(0,0,0,0.3)] sm:hidden flex flex-col"
+              className="fixed inset-y-0 left-0 z-[100] w-[85%] bg-white dark:bg-neutral-950 p-6 pb-4 shadow-[20px_0_60px_-15px_rgba(0,0,0,0.3)] sm:hidden flex flex-col overflow-y-auto overscroll-contain"
             >
               <div className="flex justify-between items-center mb-10">
                 <motion.span
