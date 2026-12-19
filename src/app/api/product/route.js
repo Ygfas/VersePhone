@@ -4,12 +4,15 @@ import { PRODUK_LIST_SQL, petakanGambarProduk } from "@/lib/products-query";
 
 export async function GET(req) {
   try {
-    const [rows] = await pool.query(PRODUK_LIST_SQL);
+    const { searchParams } = new URL(req.url);
+    const kategoriSlug = (searchParams.get("kategori") || "").trim().toLowerCase();
+
+    const sql = kategoriSlug ? `${PRODUK_LIST_SQL} WHERE k.slug = ?` : PRODUK_LIST_SQL;
+    const [rows] = await pool.query(sql, kategoriSlug ? [kategoriSlug] : []);
     let formattedRows = petakanGambarProduk(rows);
 
     // Pagination opsional lewat ?limit=&page=; tanpa parameter tetap kirim semua
     // (mobile memakai array penuh, jadi bentuk respons lama dipertahankan).
-    const { searchParams } = new URL(req.url);
     const parsedLimit = parseInt(searchParams.get("limit") || "0", 10) || 0;
     const limit = parsedLimit > 0 ? Math.min(100, parsedLimit) : 0;
     if (limit > 0) {
