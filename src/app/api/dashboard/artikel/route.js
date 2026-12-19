@@ -111,8 +111,8 @@ export async function POST(req) {
 
     let buffer = Buffer.alloc(0);
     if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
-      if (file.size > 5 * 1024 * 1024) {
-        return NextResponse.json({ error: "Ukuran gambar maksimal 5 MB." }, { status: 400 });
+      if (file.size > 4 * 1024 * 1024) {
+        return NextResponse.json({ error: "Ukuran gambar maksimal 4 MB." }, { status: 400 });
       }
       buffer = Buffer.from(await file.arrayBuffer());
     }

@@ -50,7 +50,7 @@ export async function POST(request) {
     if (!sent) {
       // SMTP belum diisi: jangan gagalkan alur, tampilkan kode di server (dev)
       // dan di response HANYA saat bukan production agar bisa dites langsung.
-      console.log(`[OTP] ${target} -> ${code}`);
+      if (process.env.NODE_ENV !== "production") console.log(`[OTP] ${target} -> ${code}`);
       if (process.env.NODE_ENV === "production") {
         return NextResponse.json(
           { error: "Email pengirim belum dikonfigurasi. Hubungi admin." },

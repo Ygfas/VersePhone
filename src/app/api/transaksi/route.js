@@ -204,7 +204,9 @@ export async function PATCH(req) {
       );
     }
 
-    console.log(`[PATCH /api/transaksi] Transaksi ${targetIdentifier} status diupdate ke: ${newStatus}`);
+    console.info(
+      `[PATCH /api/transaksi] Transaksi ${targetIdentifier} status diupdate ke: ${newStatus}`
+    );
 
     return NextResponse.json({
       success: true,

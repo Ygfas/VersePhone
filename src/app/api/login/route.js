@@ -63,7 +63,6 @@ export async function POST(request) {
             upgraded,
             user.id_user,
           ]);
-          console.log(`[login] password akun lama di-hash ulang (id_user=${user.id_user})`);
         } catch (e) {
           console.warn("[login] gagal rehash password lama:", e.message);
         }

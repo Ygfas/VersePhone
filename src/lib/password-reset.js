@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getSecret } from "./auth-token.js";
 import pool from "@/lib/db";
 
 let tableReady = false;
@@ -26,8 +27,12 @@ export function generateOtp() {
 }
 
 export function hashOtp(email, code) {
-  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET || "verse-otp-local";
-  return crypto.createHmac("sha256", secret).update(`${String(email).toLowerCase()}:${code}`).digest("hex");
+  // Pakai getSecret yang sama dengan token sesi: di produksi wajib AUTH_SECRET,
+  // tanpa fallback hardcoded yang bisa ditebak.
+  return crypto
+    .createHmac("sha256", getSecret())
+    .update(`${String(email).toLowerCase()}:${code}`)
+    .digest("hex");
 }
 
 // 10 menit dalam format DATETIME lokal server (MariaDB tanpa timezone).

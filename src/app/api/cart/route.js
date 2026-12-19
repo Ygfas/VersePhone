@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSessionUser } from "@/lib/admin-auth";
+import { withErrors } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,14 +43,14 @@ async function auth(req) {
   return { user };
 }
 
-export async function GET(req) {
+export const GET = withErrors(async (req) => {
   const { user, error } = await auth(req);
   if (error) return error;
   const [rows] = await pool.query(SELECT_CART, [user.id_user]);
   return NextResponse.json(shape(rows));
-}
+});
 
-export async function POST(req) {
+export const POST = withErrors(async (req) => {
   const { user, error } = await auth(req);
   if (error) return error;
 
@@ -78,9 +79,9 @@ export async function POST(req) {
 
   const [rows] = await pool.query(SELECT_CART, [user.id_user]);
   return NextResponse.json(shape(rows));
-}
+});
 
-export async function PUT(req) {
+export const PUT = withErrors(async (req) => {
   const { user, error } = await auth(req);
   if (error) return error;
 
@@ -102,9 +103,9 @@ export async function PUT(req) {
     idDetail,
   ]);
   return NextResponse.json({ ok: true });
-}
+});
 
-export async function DELETE(req) {
+export const DELETE = withErrors(async (req) => {
   const { user, error } = await auth(req);
   if (error) return error;
 
@@ -122,4 +123,4 @@ export async function DELETE(req) {
     idDetail,
   ]);
   return NextResponse.json({ ok: true });
-}
+});

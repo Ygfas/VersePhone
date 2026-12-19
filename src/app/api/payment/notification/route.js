@@ -22,7 +22,6 @@ export async function POST(req) {
 
   try {
     const notification = await req.json();
-    console.log("[Midtrans Webhook] Notification received:", notification);
 
     const { order_id, status_code, gross_amount, signature_key } = notification;
 
@@ -49,7 +48,7 @@ export async function POST(req) {
       return NextResponse.json({ message: "Transaction not found.", order_id }, { status: 200 });
     }
 
-    console.log(
+    console.info(
       `[Midtrans Webhook] ${order_id}: ${result.status} (midtrans=${
         result.midtrans_status || notification.transaction_status
       }, changed=${result.changed})`

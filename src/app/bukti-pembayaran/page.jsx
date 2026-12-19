@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "../globals.css";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export default function BuktiPembayaranPage() {
   const [orderId, setOrderId] = useState("");
@@ -74,7 +74,7 @@ export default function BuktiPembayaranPage() {
     }
 
     if (selected.size > MAX_BYTES) {
-      setFileError("Ukuran gambar maksimal 5 MB.");
+      setFileError("Ukuran gambar maksimal 4 MB.");
       setFile(null);
       setPreview("");
       return;
@@ -207,7 +207,7 @@ export default function BuktiPembayaranPage() {
                     className="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-gray-900 file:text-white file:text-xs hover:file:bg-gray-800"
                   />
                   <p className="text-[11px] text-gray-400 mt-1.5">
-                    JPG / PNG / WEBP, maksimal 5 MB.
+                    JPG / PNG / WEBP, maksimal 4 MB.
                   </p>
                 </div>
 

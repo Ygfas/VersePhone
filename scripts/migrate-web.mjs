@@ -1,24 +1,9 @@
 // Migrasi skema tambahan verse-web (idempoten — aman dijalankan berulang).
 // Jalankan: node scripts/migrate-web.mjs
 import mysql from "mysql2/promise";
-import { readFileSync } from "node:fs";
+import { dbConfig } from "../src/lib/db-config.js";
 
-const env = Object.fromEntries(
-  readFileSync(new URL("../.env", import.meta.url), "utf8")
-    .split(/\r?\n/)
-    .filter((l) => l && !l.trimStart().startsWith("#") && l.includes("="))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^["']|["']$/g, "")];
-    })
-);
-
-const pool = mysql.createPool({
-  host: env.MYSQL_HOST,
-  user: env.MYSQL_USER,
-  password: env.MYSQL_PASSWORD,
-  database: env.MYSQL_DATABASE,
-});
+const pool = mysql.createPool(dbConfig());
 
 const statements = [
   `CREATE TABLE IF NOT EXISTS auth_rate_limit (
@@ -95,5 +80,50 @@ for (const [table, index, ddl] of indexes) {
     console.log("kolom user.token_version : sudah ada");
   }
 }
+
+// Kolom blob foto profil (aman di serverless/Vercel, tanpa filesystem).
+for (const [col, ddl] of [
+  ["foto_profile_blob", "ALTER TABLE `user` ADD COLUMN foto_profile_blob LONGBLOB NULL"],
+  ["foto_profile_mime", "ALTER TABLE `user` ADD COLUMN foto_profile_mime VARCHAR(30) NULL"],
+]) {
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'user' AND column_name = ?`,
+    [col]
+  );
+  if (Number(n) === 0) {
+    await pool.query(ddl);
+    console.log(`kolom user.${col} : dibuat`);
+  } else {
+    console.log(`kolom user.${col} : sudah ada`);
+  }
+}
+
+// Kolom blob foto ulasan.
+for (const [col, ddl] of [
+  ["foto_blob", "ALTER TABLE review_produk ADD COLUMN foto_blob LONGBLOB NULL"],
+  ["foto_mime", "ALTER TABLE review_produk ADD COLUMN foto_mime VARCHAR(30) NULL"],
+]) {
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'review_produk' AND column_name = ?`,
+    [col]
+  );
+  if (Number(n) === 0) {
+    await pool.query(ddl);
+    console.log(`kolom review_produk.${col} : dibuat`);
+  } else {
+    console.log(`kolom review_produk.${col} : sudah ada`);
+  }
+}
+
+// State OAuth Google (pengganti Map di memori; aman lintas instance serverless).
+await pool.query(`CREATE TABLE IF NOT EXISTS oauth_state (
+  state VARCHAR(191) NOT NULL PRIMARY KEY,
+  data LONGTEXT NOT NULL,
+  exp BIGINT NOT NULL,
+  KEY idx_oauth_state_exp (exp)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+console.log("tabel oauth_state : siap");
 
 await pool.end();

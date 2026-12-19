@@ -99,9 +99,9 @@ export async function PUT(req, { params }) {
     );
 
     if (gambarFile && typeof gambarFile.arrayBuffer === "function" && gambarFile.size > 0) {
-      if (gambarFile.size > 5 * 1024 * 1024) {
+      if (gambarFile.size > 4 * 1024 * 1024) {
         await connection.rollback();
-        return NextResponse.json({ error: "Ukuran gambar maksimal 5 MB." }, { status: 400 });
+        return NextResponse.json({ error: "Ukuran gambar maksimal 4 MB." }, { status: 400 });
       }
       const buf = Buffer.from(await gambarFile.arrayBuffer());
       await connection.query(

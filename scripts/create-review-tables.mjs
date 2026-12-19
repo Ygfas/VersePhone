@@ -1,11 +1,7 @@
 import mysql from "mysql2/promise";
+import { dbConfig } from "../src/lib/db-config.js";
 
-const c = await mysql.createConnection({
-  host: (process.env.MYSQL_HOST || "").trim(),
-  user: (process.env.MYSQL_USER || "").trim(),
-  password: (process.env.MYSQL_PASSWORD || "").trim(),
-  database: (process.env.MYSQL_DATABASE || "").trim(),
-});
+const c = await mysql.createConnection(dbConfig(false));
 
 // Ulasan produk: satu ulasan per user per produk (bisa diperbarui).
 await c.query(`

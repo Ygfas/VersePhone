@@ -4,14 +4,9 @@ const nextConfig = {
   // reactCompiler: true, // NONAKTIFKAN SEMENTARA
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-      {
-        protocol: "http",
-        hostname: "localhost",
-      },
+      { protocol: "https", hostname: "image.thum.io" },
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "http", hostname: "localhost" },
     ],
   },
   async headers() {

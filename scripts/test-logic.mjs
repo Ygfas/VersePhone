@@ -106,23 +106,14 @@ test('voucher: validasiVoucherInput menolak input salah dan menerima yang benar'
   assert.equal(ongkir.data.resetHarian, true, 'default ongkir: reset harian');
 });
 
-test('google-oauth-state: save → peek → take sekali pakai, kedaluwarsa hilang', async () => {
-  const { saveState, peekState, takeState } = await import('../src/lib/google-oauth-state.js');
-  saveState('state-1', { redirect: '/cart' });
-  saveState('state-1', { token: 'tok' });
-  assert.deepEqual(peekState('state-1'), { ...peekState('state-1'), redirect: '/cart', token: 'tok' });
-  const diambil = takeState('state-1');
-  assert.equal(diambil.redirect, '/cart');
-  assert.equal(diambil.token, 'tok');
-  assert.equal(takeState('state-1'), null, 'state sudah dipakai');
-  assert.equal(peekState('state-2'), null);
-  assert.equal(takeState(''), null);
-
-  // state kedaluwarsa (manipulasi exp langsung di store global)
-  saveState('state-3', { redirect: '/x' });
-  const store = globalThis.__verseGoogleOAuthStates;
-  store.get('state-3').exp = Date.now() - 1;
-  assert.equal(peekState('state-3'), null);
+test('google-oauth-state: state kosong / tanpa id ditolak', async () => {
+  // Round-trip save → peek → take butuh DB dan diuji lewat integration check,
+  // bukan di sini (test-logic sengaja bebas database).
+  const { peekState, takeState } = await import('../src/lib/google-oauth-state.js');
+  assert.equal(await peekState(''), null);
+  assert.equal(await peekState(null), null);
+  assert.equal(await takeState(''), null);
+  assert.equal(await takeState(undefined), null);
 });
 
 test('payment-sync: konversi waktu Jakarta dan urutan created-at', async () => {
@@ -268,6 +259,23 @@ test('password-reset: OTP 6 digit, hash stabil & sensitif, expiry format SQL', a
   assert.notEqual(h1, pr.hashOtp('budi@example.com', '123457'));
   assert.match(h1, /^[a-f0-9]{64}$/);
   assert.match(pr.otpExpiry(), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+});
+
+test('password-reset: hashOtp menolak tanpa AUTH_SECRET di produksi', async () => {
+  const pr = await import('../src/lib/password-reset.js');
+  const asli = { env: process.env.NODE_ENV, secret: process.env.AUTH_SECRET, jwt: process.env.JWT_SECRET };
+  process.env.NODE_ENV = 'production';
+  delete process.env.AUTH_SECRET;
+  delete process.env.JWT_SECRET;
+  try {
+    assert.throws(() => pr.hashOtp('a@b.c', '123456'), /AUTH_SECRET/);
+  } finally {
+    process.env.NODE_ENV = asli.env;
+    if (asli.secret === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = asli.secret;
+    if (asli.jwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = asli.jwt;
+  }
 });
 
 test('rate-limit: ipOf & batas percobaan dengan db tiruan', async () => {

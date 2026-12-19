@@ -10,11 +10,12 @@ export const PRODUK_LIST_SQL = `
     (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
     (SELECT ROUND(AVG(rv.rating), 1) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS rating_average
   FROM produk p
-  LEFT JOIN detail_produk d ON d.id_detail_produk = (
-    SELECT d2.id_detail_produk FROM detail_produk d2
-     WHERE d2.id_produk = p.id_produk
-     ORDER BY d2.harga ASC LIMIT 1
-  )
+  LEFT JOIN (
+    SELECT d2.*, ROW_NUMBER() OVER (
+      PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+    ) AS rn
+    FROM detail_produk d2
+  ) d ON d.id_produk = p.id_produk AND d.rn = 1
 `;
 
 export const PRODUK_SEARCH_SQL = `
@@ -29,5 +30,8 @@ export function gambarProdukUrl(id_produk) {
 
 // List publik: ganti kolom gambar jadi URL endpoint gambar, bukan base64.
 export function petakanGambarProduk(rows) {
-  return rows.map((item) => ({ ...item, gambar: gambarProdukUrl(item.id_produk) }));
+  return rows.map((item) => {
+    const { rn: _rn, ...rest } = item;
+    return { ...rest, gambar: gambarProdukUrl(item.id_produk) };
+  });
 }

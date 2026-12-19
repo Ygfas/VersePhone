@@ -153,9 +153,10 @@ export async function ensureAdminTables() {
         .query(
           `UPDATE transaksi t
              JOIN pembayaran p ON p.id_pembayaran = t.id_pembayaran
-              SET t.metode = LEFT(JSON_UNQUOTE(JSON_EXTRACT(p.bukti_pembayaran, '$.payment_type')), 20)
+              SET t.metode = LEFT(JSON_UNQUOTE(JSON_EXTRACT(CAST(p.bukti_pembayaran AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci, '$.payment_type')), 20)
             WHERE t.metode IS NULL
-              AND JSON_VALID(p.bukti_pembayaran)`
+              AND HEX(SUBSTRING(p.bukti_pembayaran, 1, 1)) = '7B'
+              AND JSON_VALID(CAST(p.bukti_pembayaran AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci)`
         )
         .catch((e) => console.warn("[db-init] backfill metode dilewati:", e.message));
 

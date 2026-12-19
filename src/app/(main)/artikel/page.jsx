@@ -4,6 +4,11 @@ import pool from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  title: "Artikel",
+  description: "Berita, tips, dan ulasan gadget terbaru dari VersePhone.",
+};
+
 export default async function ArtikelPage() {
   const [rows] = await pool.query(
     `SELECT id_artikel, judul, konten, sumber,

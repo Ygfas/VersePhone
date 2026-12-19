@@ -12,7 +12,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 
 /**
  * GET /api/payment/proof?order_id=...
@@ -118,7 +118,7 @@ export async function POST(req) {
 
   if (bytes.byteLength > MAX_BYTES) {
     return NextResponse.json(
-      { error: "Ukuran file maksimal 5 MB." },
+      { error: "Ukuran file maksimal 4 MB." },
       { status: 413 }
     );
   }
@@ -177,7 +177,7 @@ export async function POST(req) {
       );
     }
 
-    console.log(`[POST /api/payment/proof] Bukti untuk ${order_id} diterima (${bytes.byteLength} B).`);
+    console.info(`[POST /api/payment/proof] Bukti untuk ${order_id} diterima (${bytes.byteLength} B).`);
 
     return NextResponse.json({
       success: true,

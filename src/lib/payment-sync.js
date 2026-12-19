@@ -204,7 +204,7 @@ export async function syncTransaction(connection, orderId) {
     midtrans = await snap.transaction.status(orderId);
   } catch (error) {
     midtransMissing = isMidtransNotFound(error);
-    console.log(
+    console.warn(
       `[payment-sync] status Midtrans ${orderId} tidak tersedia:`,
       error?.message || error
     );
@@ -274,7 +274,7 @@ export async function syncTransaction(connection, orderId) {
   result.paid = PAID_STATUSES.has(next);
   result.waiting_review = hasProof && !PAID_STATUSES.has(next);
 
-  console.log(
+  console.info(
     `[payment-sync] ${orderId}: ${trx.status} -> ${next} (midtrans=${
       result.midtrans_status || "n/a"
     })`

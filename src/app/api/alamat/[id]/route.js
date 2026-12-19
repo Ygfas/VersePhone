@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getSessionUser } from "@/lib/admin-auth";
+import { withErrors } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req, { params }) {
+export const PUT = withErrors(async (req, { params }) => {
   const session = await getSessionUser(req);
   if (!session) return NextResponse.json({ error: "Silakan login." }, { status: 401 });
 
@@ -49,9 +50,9 @@ export async function PUT(req, { params }) {
   );
 
   return NextResponse.json({ ok: true });
-}
+});
 
-export async function DELETE(req, { params }) {
+export const DELETE = withErrors(async (req, { params }) => {
   const session = await getSessionUser(req);
   if (!session) return NextResponse.json({ error: "Silakan login." }, { status: 401 });
 
@@ -61,4 +62,4 @@ export async function DELETE(req, { params }) {
     session.id_user,
   ]);
   return NextResponse.json({ ok: true });
-}
+});

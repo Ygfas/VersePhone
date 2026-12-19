@@ -51,8 +51,8 @@ export async function PUT(req, { params }) {
     }
 
     if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
-      if (file.size > 5 * 1024 * 1024) {
-        return NextResponse.json({ error: "Ukuran gambar maksimal 5 MB." }, { status: 400 });
+      if (file.size > 4 * 1024 * 1024) {
+        return NextResponse.json({ error: "Ukuran gambar maksimal 4 MB." }, { status: 400 });
       }
       const buf = Buffer.from(await file.arrayBuffer());
       await pool.query(

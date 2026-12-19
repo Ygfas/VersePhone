@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { takeState } from "@/lib/google-oauth-state";
+import { withErrors } from "@/lib/api-error";
 
 // Dipanggil aplikasi setelah browser Google ditutup: ambil sesi yang sudah
 // dibuat oleh callback. Satu state hanya bisa dipakai sekali.
-export async function GET(request) {
+export const GET = withErrors(async (request) => {
   const state = new URL(request.url).searchParams.get("state");
-  const entry = takeState(state);
+  const entry = await takeState(state);
 
   if (!entry?.token) {
     return NextResponse.json({ message: "Sesi Google belum siap." }, { status: 404 });
@@ -20,4 +21,4 @@ export async function GET(request) {
     },
     { status: 200 }
   );
-}
+});

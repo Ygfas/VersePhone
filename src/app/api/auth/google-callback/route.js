@@ -47,7 +47,9 @@ export async function GET() {
 
           title.textContent = "Login Google berhasil";
           message.textContent = "Kembali ke aplikasi...";
-          if (data.redirect) window.location.href = data.redirect;
+          var tujuan = data.redirect;
+          if (tujuan && data.role === "admin" && tujuan === "/") tujuan = "/dashboard";
+          if (tujuan) window.location.href = tujuan;
         } catch (err) {
           title.textContent = "Login gagal";
           message.textContent = err.message;

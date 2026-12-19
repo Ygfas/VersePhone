@@ -19,8 +19,8 @@ function StepBukti({ info, product, productId, selectedColor, selectedStorage, o
             setError("File harus berupa gambar (JPG/PNG/WebP)");
             return;
         }
-        if (f.size > 5 * 1024 * 1024) {
-            setError("Ukuran file maksimal 5MB");
+        if (f.size > 4 * 1024 * 1024) {
+            setError("Ukuran file maksimal 4MB");
             return;
         }
         setError("");
@@ -139,7 +139,7 @@ function StepBukti({ info, product, productId, selectedColor, selectedStorage, o
                                     Pilih File atau Drop Disini
                                 </p>
                                 <p className="text-zinc-500 text-xs mt-1">
-                                    Format: JPG, PNG, WebP &bull; Maksimal Ukuran 5MB
+                                    Format: JPG, PNG, WebP &bull; Maksimal Ukuran 4MB
                                 </p>
                             </div>
                         </motion.div>

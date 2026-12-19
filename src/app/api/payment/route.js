@@ -39,7 +39,6 @@ export async function POST(req) {
 
     // ── JSON: Midtrans Payment Gateway Flow ──
     const body = await req.json();
-    console.log("[API /api/payment] Received body:", body);
     const hasil = await prosesPesananGateway(connection, body);
     if (hasil.error) {
       await connection.rollback();

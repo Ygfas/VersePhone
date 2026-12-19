@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import pool from "@/lib/db";
 import { getSessionUser } from "@/lib/admin-auth";
 import { ensureAdminTables } from "@/lib/db-init";
@@ -9,7 +7,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MIME_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "reviews");
 
 function clampRating(value) {
   const n = Number(value);
@@ -90,13 +87,8 @@ async function resolveProduct(id, slug) {
   return null;
 }
 
-async function removeFile(relPath) {
-  if (!relPath || !String(relPath).startsWith("/uploads/reviews/")) return;
-  try {
-    await fs.unlink(path.join(process.cwd(), "public", String(relPath).replace(/^\//, "")));
-  } catch {
-    // File mungkin sudah hilang — tidak perlu menggagalkan request.
-  }
+async function removeFile() {
+  // Sejak foto ulasan disimpan di DB (foto_blob), tidak ada file fisik.
 }
 
 export async function GET(request) {
@@ -154,33 +146,45 @@ export async function POST(request) {
     );
     const existing = existingRows[0] || null;
 
-    let foto = existing?.foto || null;
-    if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
+    let fotoBlob = null;
+    let fotoMime = null;
+    const hasNewFoto = Boolean(file && typeof file.arrayBuffer === "function" && file.size > 0);
+    if (hasNewFoto) {
       if (file.size > MAX_BYTES) {
         return NextResponse.json({ error: "Ukuran foto maksimal 3 MB." }, { status: 413 });
       }
-      const ext = MIME_EXT[file.type];
-      if (!ext) {
+      if (!MIME_EXT[file.type]) {
         return NextResponse.json({ error: "Format foto harus JPG, PNG, atau WEBP." }, { status: 415 });
       }
-      await fs.mkdir(UPLOAD_DIR, { recursive: true });
-      const name = `r${product.id_produk}-u${session.id_user}-${Date.now()}.${ext}`;
-      await fs.writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await file.arrayBuffer()));
-      const relPath = `/uploads/reviews/${name}`;
-      await removeFile(existing?.foto);
-      foto = relPath;
+      fotoBlob = Buffer.from(await file.arrayBuffer());
+      fotoMime = file.type;
     }
 
     // Foto baru wajib ditinjau admin dulu; ulasan tanpa foto tetap langsung tampil.
-    const status = file && file.size > 0 ? "pending" : existing?.status || "approved";
+    const status = hasNewFoto ? "pending" : existing?.status || "approved";
 
     await pool.query(
-      `INSERT INTO review_produk (id_produk, id_user, rating, komentar, foto, status)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO review_produk (id_produk, id_user, rating, komentar, status)
+       VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE rating = VALUES(rating), komentar = VALUES(komentar),
-         foto = VALUES(foto), status = VALUES(status)`,
-      [product.id_produk, session.id_user, rating, komentar || null, foto, status]
+         status = VALUES(status)`,
+      [product.id_produk, session.id_user, rating, komentar || null, status]
     );
+
+    if (hasNewFoto) {
+      const [rows] = await pool.query(
+        "SELECT id_review FROM review_produk WHERE id_produk = ? AND id_user = ? LIMIT 1",
+        [product.id_produk, session.id_user]
+      );
+      const idReview = rows[0]?.id_review;
+      if (idReview) {
+        const fotoUrl = `/api/media/reviews/${idReview}?v=${Date.now()}`;
+        await pool.query(
+          "UPDATE review_produk SET foto = ?, foto_blob = ?, foto_mime = ? WHERE id_review = ?",
+          [fotoUrl, fotoBlob, fotoMime, idReview]
+        );
+      }
+    }
 
     return NextResponse.json(
       {
@@ -223,7 +227,7 @@ export async function DELETE(request) {
     }
 
     await pool.query("DELETE FROM review_produk WHERE id_review = ?", [rows[0].id_review]);
-    await removeFile(rows[0].foto);
+    await removeFile();
 
     return NextResponse.json(
       { message: "Ulasan kamu sudah dihapus.", summary: await summary(product.id_produk) },

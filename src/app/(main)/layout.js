@@ -16,8 +16,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: { template: "%s | VersePhone", default: "VersePhone" },
-  description: "",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: { template: "%s | VersePhone", default: "VersePhone — Jual Beli HP Baru & Bergaransi" },
+  description:
+    "VersePhone: toko HP baru bergaransi resmi. Bandingkan harga, cek varian, dan bayar aman lewat Midtrans.",
 };
 
 

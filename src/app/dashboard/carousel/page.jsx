@@ -187,7 +187,7 @@ export default function CarouselPage() {
                   </div>
                 )}
               </div>
-              <label className="text-xs text-gray-500 block">Gambar Slide (JPG/PNG, maks 5 MB)</label>
+              <label className="text-xs text-gray-500 block">Gambar Slide (JPG/PNG, maks 4 MB)</label>
               <input
                 type="file"
                 accept="image/*"

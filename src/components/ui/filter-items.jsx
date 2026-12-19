@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Image from "next/image";
 
 export default function FilterBrandItems({ activeBrand, setActiveBrand }) {
     const [categories, setCategories] = useState([{ id: "all", name: "Semua", logo: null }]);
@@ -68,7 +67,7 @@ export default function FilterBrandItems({ activeBrand, setActiveBrand }) {
                             >
                                 <div className="md:w-24 md:h-24 h-14 w-14 flex items-center justify-center p-2">
                                     {item.logo ? (
-                                        <Image width={0} height={0} sizes="100vw" unoptimized
+                                        <img
                                             src={item.logo}
                                             alt={item.name}
                                             className="max-w-full max-h-full object-contain transition-all duration-500"

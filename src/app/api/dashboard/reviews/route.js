@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import pool from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-auth";
 import { ensureAdminTables, logAdminAudit } from "@/lib/db-init";
@@ -123,15 +121,8 @@ export async function DELETE(req) {
     if (rows.length === 0) {
       return NextResponse.json({ error: "Ulasan tidak ditemukan." }, { status: 404 });
     }
-    const foto = rows[0].foto;
     await pool.query("DELETE FROM review_produk WHERE id_review = ?", [id]);
-    if (foto && String(foto).startsWith("/uploads/reviews/")) {
-      try {
-        await fs.unlink(path.join(process.cwd(), "public", String(foto).replace(/^\//, "")));
-      } catch {
-        // File sudah tidak ada — abaikan.
-      }
-    }
+    // Foto ulasan tersimpan di kolom foto_blob tabel yang sama, ikut terhapus.
     await logAdminAudit(pool, {
       actor: auth.user,
       action: "DELETE_REVIEW",

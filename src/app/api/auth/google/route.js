@@ -100,15 +100,25 @@ export async function POST(request) {
 
     // Simpan sesi untuk aplikasi mobile; diambil lewat
     // GET /api/auth/google/session?state=...
-    const pending = peekState(state);
-    saveState(state, { user: userData, token });
+    const pending = await peekState(state);
+    let redirect = pending?.redirect || null;
+    if (pending?.webFlow && pending.webOrigin) {
+      const returnTo =
+        (pending.redirect || "/") === "/" && userData.role === "admin"
+          ? "/dashboard"
+          : pending.redirect || "/";
+      await saveState(state, { user: userData, token, returnTo });
+      redirect = `${pending.webOrigin}/api/auth/google-finish?state=${encodeURIComponent(state)}`;
+    } else {
+      await saveState(state, { user: userData, token });
+    }
 
     return NextResponse.json(
       {
         role: userData.role,
         user: userData,
         token,
-        redirect: pending?.redirect || null,
+        redirect,
         message: "Login dengan Google berhasil!",
       },
       { status: 200 }

@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import pool from "@/lib/db";
 import { getSessionUser, signAuthToken } from "@/lib/admin-auth";
 
@@ -9,9 +7,8 @@ export const dynamic = "force-dynamic";
 const MAX_BYTES = 2 * 1024 * 1024;
 const MIME_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-// Kolom `user.foto_profile` menyimpan path relatif (/uploads/profile/...),
-// file fisiknya di public/uploads/profile supaya bisa disajikan Next langsung.
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "profile");
+// Foto disimpan di DB (foto_profile_blob); kolom `user.foto_profile` berisi
+// URL publik /api/media/profile/<id>?v=<ts> supaya aman di serverless/Vercel.
 
 function publicUser(row) {
   return {
@@ -33,13 +30,8 @@ async function loadUser(id) {
   return { ...publicUser(rows[0]), token_version: Number(rows[0].token_version || 0) };
 }
 
-async function removeFile(relPath) {
-  if (!relPath || !String(relPath).startsWith("/uploads/profile/")) return;
-  try {
-    await fs.unlink(path.join(process.cwd(), "public", String(relPath).replace(/^\//, "")));
-  } catch {
-    // File lama mungkin sudah tidak ada — tidak perlu menggagalkan request.
-  }
+async function removeFile() {
+  // Sejak foto disimpan di DB, tidak ada file fisik yang perlu dihapus.
 }
 
 export async function POST(req) {
@@ -69,13 +61,13 @@ export async function POST(req) {
       return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
     }
 
-    await fs.mkdir(UPLOAD_DIR, { recursive: true });
-    const name = `u${session.id_user}-${Date.now()}.${ext}`;
-    await fs.writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await file.arrayBuffer()));
-
-    const relPath = `/uploads/profile/${name}`;
-    await pool.query("UPDATE `user` SET foto_profile = ? WHERE id_user = ?", [relPath, session.id_user]);
-    await removeFile(oldRows[0].foto_profile);
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const relPath = `/api/media/profile/${session.id_user}?v=${Date.now()}`;
+    await pool.query(
+      "UPDATE `user` SET foto_profile = ?, foto_profile_blob = ?, foto_profile_mime = ? WHERE id_user = ?",
+      [relPath, buffer, file.type, session.id_user]
+    );
+    await removeFile();
 
     const user = await loadUser(session.id_user);
     const token = signAuthToken(user);
@@ -101,8 +93,11 @@ export async function DELETE(req) {
       return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
     }
 
-    await pool.query("UPDATE `user` SET foto_profile = NULL WHERE id_user = ?", [session.id_user]);
-    await removeFile(rows[0].foto_profile);
+    await pool.query(
+      "UPDATE `user` SET foto_profile = NULL, foto_profile_blob = NULL, foto_profile_mime = NULL WHERE id_user = ?",
+      [session.id_user]
+    );
+    await removeFile();
 
     const user = await loadUser(session.id_user);
     const token = signAuthToken(user);
