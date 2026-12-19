@@ -6,7 +6,7 @@ import { toIdr } from "@/lib/dashboard-helpers";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32"]);
+const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32", "-"]);
 
 export async function GET(req, { params }) {
   const auth = await requireAdmin(req);
@@ -15,13 +15,15 @@ export async function GET(req, { params }) {
   const { id } = await params;
   try {
     const [rows] = await pool.query(
-      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi,
+      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, p.id_kategori,
+              k.nama AS kategori, k.slug AS kategori_slug,
               CASE WHEN p.gambar IS NOT NULL AND LENGTH(p.gambar) > 0 THEN 1 ELSE 0 END as has_image,
               d.id_detail_produk, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna, d.harga, d.stok,
               d.\`main camera\` as main_camera,
               d.\`selfie camera\` as selfie_camera,
               d.battery, d.charging, d.os
        FROM produk p
+       LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE p.id_produk = ?
        LIMIT 1`,
@@ -60,7 +62,7 @@ export async function PUT(req, { params }) {
     const ROM = String(fd.get("ROM") || "256 GB").trim();
     const SOC = String(fd.get("SOC") || "-").trim();
     const jaringan = String(fd.get("jaringan") || "5G").trim();
-    const warna = String(fd.get("warna") || "Hitam").trim();
+    const warna = String(fd.get("warna") || "").trim();
     const main_camera = String(fd.get("main_camera") || "-").trim();
     const selfie_camera = String(fd.get("selfie_camera") || "-").trim();
     const battery = String(fd.get("battery") || "-").trim();
@@ -69,6 +71,7 @@ export async function PUT(req, { params }) {
     const deskripsiRaw = String(fd.get("deskripsi") || "").trim();
     const deskripsi = deskripsiRaw ? deskripsiRaw.slice(0, 8000) : null;
     const gambarFile = fd.get("gambar");
+    const idKategoriNum = parseInt(String(fd.get("id_kategori") ?? ""), 10) || 0;
 
     if (nama.length < 2) {
       return NextResponse.json({ error: "Nama brand minimal 2 karakter." }, { status: 400 });
@@ -85,17 +88,64 @@ export async function PUT(req, { params }) {
 
     await connection.beginTransaction();
 
-    const [p] = await connection.query("SELECT id_produk FROM produk WHERE id_produk = ?", [id]);
+    const [p] = await connection.query(
+      `SELECT p.id_produk, p.id_kategori, k.slug AS kategori_slug
+       FROM produk p
+       LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
+       WHERE p.id_produk = ?`,
+      [id]
+    );
     if (p.length === 0) {
       await connection.rollback();
       return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
     }
 
+    let kategoriId = p[0].id_kategori;
+    let kategoriSlug = p[0].kategori_slug;
+    if (idKategoriNum > 0) {
+      const [kr] = await connection.query(
+        "SELECT id_kategori, slug FROM kategori WHERE id_kategori = ?",
+        [idKategoriNum]
+      );
+      if (kr.length === 0) {
+        await connection.rollback();
+        return NextResponse.json({ error: "Kategori tidak ditemukan." }, { status: 400 });
+      }
+      kategoriId = kr[0].id_kategori;
+      kategoriSlug = kr[0].slug;
+    }
+    if (!kategoriId) {
+      const [kr] = await connection.query(
+        "SELECT id_kategori, slug FROM kategori WHERE slug = 'handphone' LIMIT 1"
+      );
+      if (kr.length === 0) {
+        await connection.rollback();
+        return NextResponse.json({ error: "Pilih kategori produk." }, { status: 400 });
+      }
+      kategoriId = kr[0].id_kategori;
+      kategoriSlug = kr[0].slug;
+    }
+    const isHp = kategoriSlug === "handphone";
+
     await connection.query(
       `UPDATE detail_produk SET RAM=?, ROM=?, SOC=?, jaringan=?, warna=?, harga=?, stok=?,
        \`main camera\`=?, \`selfie camera\`=?, battery=?, charging=?, os=?
        WHERE id_produk = ?`,
-      [RAM, ROM, SOC, jaringan, warna, hargaNum, stokNum, main_camera, selfie_camera, battery, charging, os, id]
+      [
+        isHp ? RAM : "-",
+        isHp ? ROM : "-",
+        isHp ? SOC : "-",
+        isHp ? jaringan : "-",
+        isHp ? (warna || "Hitam") : warna,
+        hargaNum,
+        stokNum,
+        isHp ? main_camera : "-",
+        isHp ? selfie_camera : "-",
+        isHp ? battery : "-",
+        isHp ? charging : "-",
+        isHp ? os : "-",
+        id,
+      ]
     );
 
     if (gambarFile && typeof gambarFile.arrayBuffer === "function" && gambarFile.size > 0) {
@@ -105,13 +155,13 @@ export async function PUT(req, { params }) {
       }
       const buf = Buffer.from(await gambarFile.arrayBuffer());
       await connection.query(
-        "UPDATE produk SET nama=?, jenis=?, deskripsi=?, gambar=? WHERE id_produk=?",
-        [nama, jenis || nama, deskripsi, buf, id]
+        "UPDATE produk SET nama=?, jenis=?, deskripsi=?, id_kategori=?, gambar=? WHERE id_produk=?",
+        [nama, jenis || nama, deskripsi, kategoriId, buf, id]
       );
     } else {
       await connection.query(
-        "UPDATE produk SET nama=?, jenis=?, deskripsi=? WHERE id_produk=?",
-        [nama, jenis || nama, deskripsi, id]
+        "UPDATE produk SET nama=?, jenis=?, deskripsi=?, id_kategori=? WHERE id_produk=?",
+        [nama, jenis || nama, deskripsi, kategoriId, id]
       );
     }
 

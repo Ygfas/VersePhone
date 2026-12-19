@@ -37,8 +37,10 @@ export async function GET(req) {
 
     if (q) {
       const like = `%${escapeLike(q)}%`;
-      conditions.push("(p.nama LIKE ? ESCAPE '\\\\' OR p.jenis LIKE ? ESCAPE '\\\\' OR d.SOC LIKE ? ESCAPE '\\\\')");
-      params.push(like, like, like);
+      conditions.push(
+        "(p.nama LIKE ? ESCAPE '\\\\' OR p.jenis LIKE ? ESCAPE '\\\\' OR d.SOC LIKE ? ESCAPE '\\\\' OR k.nama LIKE ? ESCAPE '\\\\')"
+      );
+      params.push(like, like, like, like);
     }
 
     if (stockFilter === "low") {
@@ -57,11 +59,12 @@ export async function GET(req) {
     let sql = `
       SELECT p.id_produk, p.nama, p.deskripsi, d.harga, d.stok, d.id_detail_produk,
              ${imageSelect},
-             p.jenis, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
+             p.jenis, p.id_kategori, k.nama AS kategori, k.slug AS kategori_slug, d.RAM, d.ROM, d.SOC, d.jaringan, d.warna,
              d.\`main camera\` as main_camera,
              d.\`selfie camera\` as selfie_camera,
              d.battery, d.charging, d.os
       FROM produk p
+      LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
       LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
       ${whereClause}
       ORDER BY ${orderBy}
@@ -71,6 +74,7 @@ export async function GET(req) {
       const [countRows] = await pool.query(
         `SELECT COUNT(*) AS total
          FROM produk p
+         LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
          LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
          ${whereClause}`,
         params
@@ -103,7 +107,7 @@ export async function GET(req) {
   }
 }
 
-const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32"]);
+const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32", "-"]);
 
 export async function POST(req) {
   const auth = await requireAdmin(req);
@@ -120,7 +124,7 @@ export async function POST(req) {
     const ROM = String(fd.get("ROM") || "256 GB").trim();
     const SOC = String(fd.get("SOC") || "-").trim();
     const jaringan = String(fd.get("jaringan") || "5G").trim();
-    const warna = String(fd.get("warna") || "Hitam").trim();
+    const warna = String(fd.get("warna") || "").trim();
     const main_camera = String(fd.get("main_camera") || "-").trim();
     const selfie_camera = String(fd.get("selfie_camera") || "-").trim();
     const battery = String(fd.get("battery") || "-").trim();
@@ -129,6 +133,7 @@ export async function POST(req) {
     const deskripsiRaw = String(fd.get("deskripsi") || "").trim();
     const deskripsi = deskripsiRaw ? deskripsiRaw.slice(0, 8000) : null;
     const gambarFile = fd.get("gambar");
+    const idKategoriNum = parseInt(String(fd.get("id_kategori") ?? ""), 10) || 0;
 
     if (nama.length < 2) {
       return NextResponse.json({ error: "Nama brand minimal 2 karakter." }, { status: 400 });
@@ -141,7 +146,7 @@ export async function POST(req) {
     }
     if (!ALLOWED_RAM.has(RAM)) {
       return NextResponse.json(
-        { error: "Pilihan RAM tidak valid (gunakan 3, 4, 6, 8, 12, 16, atau 32)." },
+        { error: "Pilihan RAM tidak valid (gunakan 3, 4, 6, 8, 12, 16, 32, atau -)." },
         { status: 400 }
       );
     }
@@ -156,16 +161,53 @@ export async function POST(req) {
 
     await connection.beginTransaction();
 
+    let kategori;
+    if (idKategoriNum > 0) {
+      const [kr] = await connection.query(
+        "SELECT id_kategori, slug FROM kategori WHERE id_kategori = ?",
+        [idKategoriNum]
+      );
+      kategori = kr[0];
+      if (!kategori) {
+        await connection.rollback();
+        return NextResponse.json({ error: "Kategori tidak ditemukan." }, { status: 400 });
+      }
+    } else {
+      const [kr] = await connection.query(
+        "SELECT id_kategori, slug FROM kategori WHERE slug = 'handphone' LIMIT 1"
+      );
+      kategori = kr[0];
+      if (!kategori) {
+        await connection.rollback();
+        return NextResponse.json({ error: "Pilih kategori produk." }, { status: 400 });
+      }
+    }
+    const isHp = kategori.slug === "handphone";
+
     const [produkResult] = await connection.query(
-      "INSERT INTO produk (nama, jenis, deskripsi, gambar) VALUES (?, ?, ?, ?)",
-      [nama, jenis || nama, deskripsi, gambarBuffer]
+      "INSERT INTO produk (nama, jenis, deskripsi, gambar, id_kategori) VALUES (?, ?, ?, ?, ?)",
+      [nama, jenis || nama, deskripsi, gambarBuffer, kategori.id_kategori]
     );
     const id_produk = produkResult.insertId;
 
     await connection.query(
       `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id_produk, RAM, ROM, SOC, jaringan, warna, hargaNum, stokNum, main_camera, selfie_camera, battery, charging, os]
+      [
+        id_produk,
+        isHp ? RAM : "-",
+        isHp ? ROM : "-",
+        isHp ? SOC : "-",
+        isHp ? jaringan : "-",
+        isHp ? (warna || "Hitam") : warna,
+        hargaNum,
+        stokNum,
+        isHp ? main_camera : "-",
+        isHp ? selfie_camera : "-",
+        isHp ? battery : "-",
+        isHp ? charging : "-",
+        isHp ? os : "-",
+      ]
     );
 
     await logAdminAudit(connection, {
