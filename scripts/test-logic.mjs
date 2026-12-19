@@ -209,6 +209,11 @@ test('products-query: kolom detail & pemetaan gambar', async () => {
   assert.match(q.kolomDetailProduk('x'), /x\.\*.*x\.`main camera`/);
   assert.match(q.PRODUK_LIST_SQL, /review_count/);
   assert.match(q.PRODUK_SEARCH_SQL, /FROM produk p/);
+  assert.match(q.PRODUK_LIST_SQL, /LEFT JOIN kategori k ON k\.id_kategori = p\.id_kategori/);
+  assert.match(q.PRODUK_LIST_SQL, /k\.nama AS kategori/);
+  assert.match(q.PRODUK_LIST_SQL, /k\.slug AS kategori_slug/);
+  assert.match(q.PRODUK_SEARCH_SQL, /LEFT JOIN kategori k/);
+  assert.match(q.PRODUK_SEARCH_SQL, /p\.id_kategori/);
   assert.equal(q.gambarProdukUrl(5), '/api/product/image/5');
   assert.equal(q.gambarProdukUrl(null), null);
   const rows = q.petakanGambarProduk([{ id_produk: 1, gambar: 'blob' }, { id_produk: 2 }]);

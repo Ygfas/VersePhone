@@ -6,10 +6,13 @@ export function kolomDetailProduk(alias = "d") {
 }
 
 export const PRODUK_LIST_SQL = `
-  SELECT p.id_produk, p.nama, p.jenis, ${kolomDetailProduk()},
+  SELECT p.id_produk, p.nama, p.jenis, p.id_kategori,
+    k.nama AS kategori, k.slug AS kategori_slug,
+    ${kolomDetailProduk()},
     (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
     (SELECT ROUND(AVG(rv.rating), 1) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS rating_average
   FROM produk p
+  LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
   LEFT JOIN (
     SELECT d2.*, ROW_NUMBER() OVER (
       PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
@@ -19,8 +22,11 @@ export const PRODUK_LIST_SQL = `
 `;
 
 export const PRODUK_SEARCH_SQL = `
-  SELECT p.id_produk, p.nama, p.jenis, ${kolomDetailProduk()}
+  SELECT p.id_produk, p.nama, p.jenis, p.id_kategori,
+    k.nama AS kategori, k.slug AS kategori_slug,
+    ${kolomDetailProduk()}
   FROM produk p
+  LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
   LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
 `;
 
