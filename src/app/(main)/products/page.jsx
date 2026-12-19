@@ -15,6 +15,7 @@ export default function Products() {
     const [productList, setProductList] = useState([])
     const [loading, setLoading] = useState(true)
     const [activeBrand, setActiveBrand] = useState("all")
+    const [activeCategory, setActiveCategory] = useState("all")
 
     useEffect(() => {
         async function fetchProducts() {
@@ -33,6 +34,8 @@ export default function Products() {
                             slug: cleanSlug, // Digunakan untuk URL halaman detail
                             brand: item.nama,
                             title: item.jenis || item.nama,
+                            category: item.kategori || "",
+                            categorySlug: item.kategori_slug || "",
                             price: parseFloat(item.harga) * 1000000,
                             originalPrice: parseFloat(item.harga) * 1000000,
                             stock: item.stok !== undefined && item.stok !== null ? item.stok : 0,
@@ -50,6 +53,14 @@ export default function Products() {
         fetchProducts()
     }, [])
 
+    const categoryList = useMemo(() => {
+        const seen = new Map();
+        for (const p of productList) {
+            if (p.categorySlug && !seen.has(p.categorySlug)) seen.set(p.categorySlug, p.category || p.categorySlug);
+        }
+        return [{ slug: "all", nama: "Semua Kategori" }, ...Array.from(seen, ([slug, nama]) => ({ slug, nama }))];
+    }, [productList]);
+
     const filteredProducts = useMemo(() => {
         return productList.filter(product => {
             const cleanSearch = searchQuery.toLowerCase().trim();
@@ -63,9 +74,13 @@ export default function Products() {
                 ? true
                 : product.brand.toLowerCase() === activeBrand.toLowerCase();
 
-            return matchesSearch && matchesBrand;
+            const matchesCategory = activeCategory === "all"
+                ? true
+                : product.categorySlug === activeCategory;
+
+            return matchesSearch && matchesBrand && matchesCategory;
         });
-    }, [productList, searchQuery, activeBrand]);
+    }, [productList, searchQuery, activeBrand, activeCategory]);
 
     if (loading) return <div className="min-h-screen flex items-center justify-center dark:text-white">Memuat Katalog Produk...</div>
 
@@ -73,6 +88,22 @@ export default function Products() {
         <div className="relative min-h-screen bg-[#F8FAFC] dark:bg-neutral-950">
             <div className="pb-24 lg:px-20 bg-slate-100/50 dark:bg-neutral-950">
                 <FilterBrandItems activeBrand={activeBrand} setActiveBrand={setActiveBrand} />
+
+                <div className="flex flex-wrap gap-2 mx-12 mb-8">
+                    {categoryList.map((c) => (
+                        <button
+                            key={c.slug}
+                            onClick={() => setActiveCategory(c.slug)}
+                            className={`px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${
+                                activeCategory === c.slug
+                                    ? "bg-primary text-white border-primary"
+                                    : "bg-white dark:bg-neutral-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-primary"
+                            }`}
+                        >
+                            {c.nama}
+                        </button>
+                    ))}
+                </div>
 
                 <motion.div layout className="grid grid-cols-2 xl:grid-cols-3 gap-8 mx-12">
                     <AnimatePresence mode="popLayout">
@@ -135,7 +166,7 @@ export default function Products() {
 
                 {filteredProducts.length === 0 && (
                     <div className="text-center py-24 text-neutral-400 font-medium">
-                        Tidak ada produk pencarian yang cocok dengan `{searchQuery}`
+                        Tidak ada produk yang cocok dengan filter saat ini
                     </div>
                 )}
             </div>
