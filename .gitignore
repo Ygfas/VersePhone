@@ -50,3 +50,7 @@ next-env.d.ts
 
 # upload runtime (foto profil)
 /public/uploads/
+
+.vercel
+.env*
+!.env.example
