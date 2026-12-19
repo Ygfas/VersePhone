@@ -2,7 +2,9 @@
 // Next.js 14+ App Router: useSearchParams() requires Suspense boundary
 
 import { Suspense } from "react";
-import PaymentPage from "./(Suspense)/PaymentPage"; // ← the client component
+import dynamic from "next/dynamic";
+
+const PaymentPage = dynamic(() => import("./(Suspense)/PaymentPage")); // ← the client component
 
 function LoadingFallback() {
     return (

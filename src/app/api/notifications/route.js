@@ -106,6 +106,6 @@ export async function GET(req) {
     });
   } catch (e) {
     console.error("GET /api/notifications Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

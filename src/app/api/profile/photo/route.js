@@ -26,10 +26,11 @@ function publicUser(row) {
 
 async function loadUser(id) {
   const [rows] = await pool.query(
-    "SELECT id_user, username, email, no_hp, foto_profile, role FROM `user` WHERE id_user = ? LIMIT 1",
+    "SELECT id_user, username, email, no_hp, foto_profile, role, token_version FROM `user` WHERE id_user = ? LIMIT 1",
     [id]
   );
-  return rows[0] ? publicUser(rows[0]) : null;
+  if (!rows[0]) return null;
+  return { ...publicUser(rows[0]), token_version: Number(rows[0].token_version || 0) };
 }
 
 async function removeFile(relPath) {
@@ -77,9 +78,12 @@ export async function POST(req) {
     await removeFile(oldRows[0].foto_profile);
 
     const user = await loadUser(session.id_user);
-    return NextResponse.json({ user, token: signAuthToken(user), message: "Foto profil diperbarui." });
+    const token = signAuthToken(user);
+    const { token_version: _tv, ...publicU } = user;
+    return NextResponse.json({ user: publicU, token, message: "Foto profil diperbarui." });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -101,8 +105,11 @@ export async function DELETE(req) {
     await removeFile(rows[0].foto_profile);
 
     const user = await loadUser(session.id_user);
-    return NextResponse.json({ user, token: signAuthToken(user), message: "Foto profil dihapus." });
+    const token = signAuthToken(user);
+    const { token_version: _tv, ...publicU } = user;
+    return NextResponse.json({ user: publicU, token, message: "Foto profil dihapus." });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

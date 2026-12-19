@@ -31,6 +31,6 @@ export async function POST(req) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("POST /api/push/register Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

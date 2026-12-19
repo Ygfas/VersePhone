@@ -43,7 +43,7 @@ export async function GET(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal mengambil ulasan aplikasi.", details: error.message },
+      { error: "Gagal mengambil ulasan aplikasi." },
       { status: 500 }
     );
   }
@@ -77,7 +77,7 @@ export async function POST(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal menyimpan ulasan aplikasi.", details: error.message },
+      { error: "Gagal menyimpan ulasan aplikasi." },
       { status: 500 }
     );
   }
@@ -103,7 +103,7 @@ export async function DELETE(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal menghapus ulasan aplikasi.", details: error.message },
+      { error: "Gagal menghapus ulasan aplikasi." },
       { status: 500 }
     );
   }

@@ -151,7 +151,7 @@ export async function GET(req) {
     return NextResponse.json(formatted, { status: 200 });
   } catch (error) {
     console.error("[GET /api/transaksi] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -214,6 +214,6 @@ export async function PATCH(req) {
     });
   } catch (error) {
     console.error("[PATCH /api/transaksi] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

@@ -64,7 +64,7 @@ export async function POST(request) {
       );
     }
     return NextResponse.json(
-      { error: "Gagal menyimpan data ke database", details: error.message },
+      { error: "Gagal menyimpan data ke database" },
       { status: 500 }
     );
   }

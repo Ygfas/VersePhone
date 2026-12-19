@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Send, Bell, Smartphone, RefreshCw, Image as ImageIcon, List } from "lucide-react";
+import Image from "next/image";
 
 const PRESETS = [
   { label: "Pengumuman", title: "Pengumuman", body: "Ada informasi baru dari VersePhone. Ketuk untuk melihat detailnya." },
@@ -197,7 +198,7 @@ export default function NotifikasiPage() {
           </div>
           <div className="rounded-2xl bg-gray-900 p-3">
             <div className="flex items-start gap-2.5 bg-white/95 rounded-xl px-3 py-2.5 shadow">
-              <img src="/brand/verse-logo.png" alt="VersePhone" className="w-9 h-9 rounded-lg object-contain bg-white flex-shrink-0" />
+              <Image width={0} height={0} sizes="100vw" unoptimized src="/brand/verse-logo.png" alt="VersePhone" className="w-9 h-9 rounded-lg object-contain bg-white flex-shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between text-[10px] text-gray-400">
                   <span className="font-medium text-gray-500">versephone</span>

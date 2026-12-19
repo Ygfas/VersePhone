@@ -21,7 +21,8 @@ export async function GET(req) {
     const [[row]] = await pool.query("SELECT COUNT(*) AS total FROM push_tokens");
     return NextResponse.json({ devices: Number(row.total) });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -135,6 +136,6 @@ export async function POST(req) {
     });
   } catch (e) {
     console.error("POST /api/push/send Error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

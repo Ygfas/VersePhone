@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, animate, AnimatePresence, MotionConfig } from 'motion/react';
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Image from "next/image";
 
 export const items = [
     { id: 6, url: '/thumbnail/ip1.jpg', title: 'ip' },
@@ -157,7 +158,7 @@ export default function FramerDraggableCarousel() {
                                         className="w-full flex items-center justify-center bg-black overflow-hidden"
                                         onClick={() => setSelectedImg(null)}
                                     >
-                                        <img src={selectedImg.url} alt={selectedImg.title} className="w-full h-auto max-h-[85vh] object-contain cursor-zoom-out" />
+                                        <Image width={0} height={0} sizes="100vw" unoptimized src={selectedImg.url} alt={selectedImg.title} className="w-full h-auto max-h-[85vh] object-contain cursor-zoom-out" />
                                     </motion.div>
 
                                     <button

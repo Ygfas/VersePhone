@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -89,10 +90,12 @@ async function panggilGemini({ system, contents, temperature, maxOutputTokens, t
 
 export async function POST(req) {
   const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
-  if (kenaLimit(ip)) {
+  // Rate limit DB (berlaku lintas instance serverless) + penjaga memori lokal.
+  const rl = await rateLimit(`ai:${ip}`, 20, 60);
+  if (!rl.ok || kenaLimit(ip)) {
     return NextResponse.json(
       { error: "Terlalu banyak permintaan. Coba lagi sebentar." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
     );
   }
 

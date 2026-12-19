@@ -39,7 +39,8 @@ export async function GET(req, { params }) {
       imageUrl: r.has_image ? `/api/product/image/${r.id_produk}` : null,
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -126,7 +127,8 @@ export async function PUT(req, { params }) {
     return NextResponse.json({ success: true });
   } catch (e) {
     await connection.rollback();
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }
@@ -183,7 +185,8 @@ export async function DELETE(req, { params }) {
     return NextResponse.json({ success: true });
   } catch (e) {
     await connection.rollback();
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

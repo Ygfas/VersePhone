@@ -50,6 +50,12 @@ const statements = [
      harga DECIMAL(15,2) NOT NULL DEFAULT 0,
      KEY idx_order_item_trx (id_transaksi)
    ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS brand (
+     id_brand INT AUTO_INCREMENT PRIMARY KEY,
+     nama VARCHAR(150) NOT NULL,
+     logo MEDIUMBLOB NULL,
+     UNIQUE KEY uniq_brand_nama (nama)
+   ) ENGINE=InnoDB`,
 ];
 
 for (const sql of statements) {
@@ -73,6 +79,20 @@ for (const [table, index, ddl] of indexes) {
     console.log("index", index, ":", Number(n) === 0 ? "dibuat" : "sudah ada");
   } else {
     console.log("index", index, ": sudah ada");
+  }
+}
+
+// Kolom versi token untuk revoke sesi (logout / reset password).
+{
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'user' AND column_name = 'token_version'`
+  );
+  if (Number(n) === 0) {
+    await pool.query("ALTER TABLE `user` ADD COLUMN token_version INT NOT NULL DEFAULT 0");
+    console.log("kolom user.token_version : dibuat");
+  } else {
+    console.log("kolom user.token_version : sudah ada");
   }
 }
 

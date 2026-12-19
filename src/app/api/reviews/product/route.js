@@ -117,7 +117,7 @@ export async function GET(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal mengambil ulasan.", details: error.message },
+      { error: "Gagal mengambil ulasan." },
       { status: 500 }
     );
   }
@@ -195,7 +195,7 @@ export async function POST(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal menyimpan ulasan.", details: error.message },
+      { error: "Gagal menyimpan ulasan." },
       { status: 500 }
     );
   }
@@ -231,7 +231,7 @@ export async function DELETE(request) {
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal menghapus ulasan.", details: error.message },
+      { error: "Gagal menghapus ulasan." },
       { status: 500 }
     );
   }

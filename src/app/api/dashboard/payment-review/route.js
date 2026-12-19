@@ -53,7 +53,7 @@ export async function GET(req) {
     return NextResponse.json({ success: true, count: items.length, items });
   } catch (error) {
     console.error("[GET /api/dashboard/payment-review] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }
@@ -145,7 +145,7 @@ export async function PATCH(req) {
   } catch (error) {
     await connection.rollback();
     console.error("[PATCH /api/dashboard/payment-review] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

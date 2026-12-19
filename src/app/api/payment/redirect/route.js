@@ -176,7 +176,7 @@ export async function GET(req) {
     });
   } catch (error) {
     console.error("[GET /api/payment/redirect] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import axios from "axios";
 
 export default function PhonesPage() {
   const [products, setProducts] = useState([]);
@@ -11,11 +10,13 @@ export default function PhonesPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Memanggil API internal Next.js menggunakan Axios
-        const response = await axios.get("/api/product");
-        setProducts(response.data);
+        // Memanggil API internal Next.js memakai fetch bawaan.
+        const response = await fetch("/api/product");
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || "Gagal memuat produk.");
+        setProducts(Array.isArray(data) ? data : []);
       } catch (err) {
-        setError(err.response?.data?.message || err.message);
+        setError(err.message || "Gagal memuat produk.");
       } finally {
         setLoading(false);
       }

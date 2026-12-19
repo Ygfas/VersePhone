@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- pratinjau blob:/URL relatif tidak didukung next/image */
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";

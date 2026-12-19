@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from "lucide-react";
 import { formatPrice } from "@/lib/products";
+import Image from "next/image";
 
 const EMPTY_FORM = {
   nama: "", harga: "", stok: "",
@@ -158,7 +159,7 @@ export default function ProdukPage() {
             <div key={r.id_produk} className="bg-white rounded-xl border border-gray-100 overflow-hidden group">
               <div className="aspect-square bg-gray-50 relative overflow-hidden">
                 {r.gambar ? (
-                  <img
+                  <Image width={0} height={0} sizes="100vw" unoptimized
                     src={`data:image/jpeg;base64,${r.gambar}`}
                     alt={r.nama}
                     className="w-full h-full object-cover"

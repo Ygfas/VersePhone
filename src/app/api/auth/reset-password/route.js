@@ -58,7 +58,13 @@ export async function POST(request) {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    await pool.query("UPDATE user SET password = ? WHERE id_user = ?", [hash, row.id_user]);
+    // Naikkan token_version: semua sesi lama otomatis tidak sah setelah reset.
+    try {
+      await pool.query("UPDATE user SET password = ?, token_version = token_version + 1 WHERE id_user = ?", [hash, row.id_user]);
+    } catch (e) {
+      if (e.code !== "ER_BAD_FIELD_ERROR") throw e;
+      await pool.query("UPDATE user SET password = ? WHERE id_user = ?", [hash, row.id_user]);
+    }
     await pool.query("UPDATE password_reset_otp SET used = 1 WHERE id = ?", [row.id]);
     await pool.query("DELETE FROM password_reset_otp WHERE email = ? AND id <> ?", [target, row.id]);
 

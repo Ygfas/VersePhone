@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { Search, RefreshCw, Check, X, Trash2, Star } from "lucide-react";
+import Image from "next/image";
 
 const FILTERS = [
   ["semua", "Semua"],
@@ -192,7 +193,7 @@ export default function ReviewPage() {
 
               <div className="flex gap-3 mt-2">
                 {r.fotoUrl && (
-                  <img
+                  <Image width={0} height={0} sizes="100vw" unoptimized
                     src={r.fotoUrl}
                     alt={`Foto ulasan ${r.id_review}`}
                     className="w-20 h-20 rounded-lg object-cover border border-gray-100 shrink-0"

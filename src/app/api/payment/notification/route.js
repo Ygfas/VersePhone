@@ -63,7 +63,7 @@ export async function POST(req) {
     });
   } catch (error) {
     console.error("[Midtrans Webhook] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

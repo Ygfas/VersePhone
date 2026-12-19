@@ -10,11 +10,11 @@ export async function GET() {
     const [rows] = await pool.query("SELECT id FROM carousel ORDER BY id ASC");
     return NextResponse.json(
       rows.map((r) => ({ id: r.id, image: `/api/carousel/image/${r.id}` })),
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
     );
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal mengambil carousel", details: error.message },
+      { error: "Gagal mengambil carousel" },
       { status: 500 }
     );
   }

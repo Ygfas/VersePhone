@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { kolomDetailProduk } from "@/lib/products-query";
 
 export async function GET(request, { params }) {
   try {
@@ -10,8 +11,7 @@ export async function GET(request, { params }) {
     // Tambahkan fallback pencarian ke kolom p.nama jika p.jenis tidak cocok,
     // plus fallback id_produk untuk item wishlist lama yang tidak punya slug.
     const [rows] = await pool.query(
-      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, d.*,
-         d.\`main camera\` AS main_camera, d.\`selfie camera\` AS selfie_camera
+      `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, ${kolomDetailProduk()}
        FROM produk p
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-')) = ?
@@ -64,7 +64,7 @@ export async function GET(request, { params }) {
     return NextResponse.json(product, { status: 200 });
   } catch (error) {
     return NextResponse.json(
-      { error: "Gagal mengambil detail", details: error.message },
+      { error: "Gagal mengambil detail" },
       { status: 500 }
     );
   }

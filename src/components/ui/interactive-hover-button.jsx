@@ -1,5 +1,4 @@
 import { ArrowRight, ShoppingCart, ShoppingCartIcon } from "lucide-react";
-import { IconShoppingCartHeart } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 
 

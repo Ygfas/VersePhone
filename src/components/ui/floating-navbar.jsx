@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Menu, X, DoorOpenIcon, ArrowRight, User, LogOut, ShieldCheck, LogIn, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { NavSearch } from "./floating-search";
+import Image from "next/image";
 import { AnimatedThemeToggler } from "./animated-theme-toggler";
 import NavBadges from "./nav-badges";
 
@@ -94,7 +95,7 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
                       className="cursor-pointer w-[150px] flex-shrink-0 flex flex-col items-center gap-2"
                     >
                       <div className="w-full aspect-[3/4] rounded-[12px] bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center p-4">
-                        <img
+                        <Image width={0} height={0} sizes="100vw" unoptimized
                           src={hp.gambar || "/placeholder.png"}
                           alt={hp.jenis}
                           className="w-full h-full object-contain"
@@ -290,13 +291,15 @@ export const FloatingNav = ({ navItems, user: serverUser, className }) => {
 
           {/* GRUP KANAN DESKTOP */}
           <div className="flex items-center gap-1 relative">
+            {/* Ikon keranjang/notifikasi di luar area hover profil supaya
+                hover keranjang tidak membuka menu akun (Logout). */}
+            <NavBadges user={user} className="mr-1" />
+
             <div
               className="relative flex items-center"
               onMouseEnter={() => setIsProfileOpen(true)}
               onMouseLeave={() => setIsProfileOpen(false)}
             >
-              <NavBadges user={user} className="mr-1" />
-
               <button
                 className={cn(
                   "flex items-center justify-center p-2.5 rounded-full shadow duration-200 transition-all cursor-pointer",

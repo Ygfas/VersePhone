@@ -6,6 +6,7 @@ import { InteractiveHoverButton } from "./interactive-hover-button";
 import { LineShadowText } from "./line-shadow-text";
 import { AuroraText } from "./aurora-text";
 import { TextAnimate } from "./text-animate";
+import Image from "next/image";
 
 
 // Menggunakan memo untuk mencegah re-render saat scroll progress berubah
@@ -21,7 +22,7 @@ const ProductCard = React.memo(({ product, translate }) => {
       className="group/product h-65 w-80 md:h-90 md:w-[30rem] relative shrink-0 will-change-transform"
     >
       <Link href={product.link} className="block group-hover/product:shadow-2xl">
-        <img
+        <Image
           src={product.thumbnail}
           height="600"
           width="600"

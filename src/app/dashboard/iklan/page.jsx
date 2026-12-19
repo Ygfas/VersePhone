@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- pratinjau blob:/URL relatif tidak didukung next/image */
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Plus, Pencil, Trash2, X, RefreshCw, ImageUp } from "lucide-react";

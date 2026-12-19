@@ -102,7 +102,8 @@ export async function PATCH(req) {
 
     return NextResponse.json({ success: true, status });
   } catch (error) {
-    return NextResponse.json({ error: error.message || "Gagal memperbarui ulasan." }, { status: 500 });
+    console.error(error);
+    return NextResponse.json({ error: "Gagal memperbarui ulasan." }, { status: 500 });
   }
 }
 
@@ -140,6 +141,7 @@ export async function DELETE(req) {
     });
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: error.message || "Gagal menghapus ulasan." }, { status: 500 });
+    console.error(error);
+    return NextResponse.json({ error: "Gagal menghapus ulasan." }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { ipOf, rateLimit } from "@/lib/rate-limit";
 import {
   isImageBlob,
   jakartaNowSql,
@@ -64,7 +65,7 @@ export async function GET(req) {
     });
   } catch (error) {
     console.error("[GET /api/payment/proof] Error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }
@@ -76,6 +77,14 @@ export async function GET(req) {
  * Gambar disimpan pada kolom pembayaran.bukti_pembayaran (LONGBLOB).
  */
 export async function POST(req) {
+  const rl = await rateLimit(`proof:${ipOf(req)}`, 10, 600);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Terlalu banyak unggahan. Coba lagi beberapa menit lagi." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 600) } }
+    );
+  }
+
   const contentType = req.headers.get("content-type") || "";
 
   if (!contentType.includes("multipart/form-data")) {
@@ -190,7 +199,8 @@ export async function POST(req) {
       );
     }
 
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error(error);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

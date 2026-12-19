@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { Search, Eye, X, Trash2, RefreshCw } from "lucide-react";
+import Image from "next/image";
 
 const STATUS_COLORS = {
   Pending: "bg-yellow-50 text-yellow-700 border-yellow-200",
@@ -343,7 +344,7 @@ export default function InvoicePage() {
               {selected.bukti_pembayaran && (
                 <div>
                   <p className="text-xs text-gray-400 mb-2">Bukti Pembayaran</p>
-                  <img
+                  <Image width={0} height={0} sizes="100vw" unoptimized
                     src={`data:image/jpeg;base64,${selected.bukti_pembayaran}`}
                     alt="bukti"
                     className="w-full rounded-lg border border-gray-100 object-cover max-h-48"

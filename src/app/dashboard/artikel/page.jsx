@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { Search, Plus, Pencil, Trash2, X, ExternalLink, RefreshCw } from "lucide-react";
+import Image from "next/image";
 
 const EMPTY_FORM = { judul: "", konten: "", sumber: "" };
 
@@ -121,7 +122,7 @@ export default function ArtikelPage() {
             <div key={r.id_artikel} className="bg-white rounded-xl border border-gray-100 p-4 flex gap-4">
               {r.gambar_artikel && (
                 <div className="w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-50">
-                  <img
+                  <Image width={0} height={0} sizes="100vw" unoptimized
                     src={r.gambar_artikel}
                     alt={r.judul}
                     className="w-full h-full object-cover"

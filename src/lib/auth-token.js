@@ -3,11 +3,13 @@ import crypto from "crypto";
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function getSecret() {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    `${process.env.MYSQL_DATABASE || "db_versephone"}:${process.env.MIDTRANS_SERVER_KEY || "verse-local-secret"}`
-  );
+  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET;
+  if (secret) return secret;
+  // Di produksi jangan pernah jatuh ke secret turunan env lain (bisa ditebak).
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET wajib di-set di produksi.");
+  }
+  return `${process.env.MYSQL_DATABASE || "db_versephone"}:${process.env.MIDTRANS_SERVER_KEY || "verse-local-secret"}`;
 }
 
 function b64u(input) {
@@ -30,6 +32,8 @@ export function signAuthToken(user, ttlMs = TOKEN_TTL_MS) {
     username: user.username,
     email: user.email,
     role: String(user.role || "user").toLowerCase(),
+    // Versi token: dinaikkan saat logout / reset password supaya token lama mati.
+    tv: Number(user?.tv ?? user?.token_version ?? 0),
     exp: Date.now() + ttlMs,
   };
   const encodedPayload = b64u(JSON.stringify(payload));
@@ -60,6 +64,7 @@ export function verifyAuthToken(token) {
       username: payload.username,
       email: payload.email,
       role: String(payload.role || "user").toLowerCase(),
+      tv: Number(payload.tv || 0),
     };
   } catch {
     return null;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, X, RefreshCw, ImageOff, Loader2 } from "lucide-react";
+import Image from "next/image";
 
 function formatWaktu(value) {
   if (!value) return "-";
@@ -105,7 +106,7 @@ export default function PaymentReviewPage() {
             >
               <a href={item.bukti} target="_blank" rel="noreferrer" className="block bg-gray-50">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image width={0} height={0} sizes="100vw" unoptimized
                   src={item.bukti}
                   alt={`Bukti ${item.order_id}`}
                   className="w-full h-52 object-contain"

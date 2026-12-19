@@ -94,7 +94,7 @@ export async function POST(request) {
     };
 
     // Cookie untuk klien web (React Native memakai token Bearer di bawah).
-    const token = signAuthToken(userData);
+    const token = signAuthToken({ ...userData, token_version: user.token_version });
     const cookieStore = await cookies();
     cookieStore.set("user_session", token, sessionCookieOptions());
 
@@ -116,7 +116,7 @@ export async function POST(request) {
   } catch (error) {
     console.error("Google Auth Error:", error);
     return NextResponse.json(
-      { message: "Gagal autentikasi dengan Google.", details: error.message },
+      { message: "Gagal autentikasi dengan Google." },
       { status: 500 }
     );
   }

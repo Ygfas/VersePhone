@@ -26,7 +26,8 @@ export async function GET(req) {
       }))
     );
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -58,6 +59,7 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, id: result.insertId }, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

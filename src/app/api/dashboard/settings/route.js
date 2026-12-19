@@ -15,7 +15,8 @@ export async function GET(req) {
     const [rows] = await pool.query("SELECT * FROM store_settings WHERE id = 1 LIMIT 1");
     return NextResponse.json(rows[0] || null);
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -55,6 +56,7 @@ export async function PUT(req) {
 
     return NextResponse.json({ success: true });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

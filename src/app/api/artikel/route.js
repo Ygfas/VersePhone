@@ -18,8 +18,12 @@ export async function GET() {
       gambar_artikel: has_image ? `/api/artikel/image/${row.id_artikel}` : null,
     }));
 
-    return NextResponse.json(formattedRows, { status: 200 });
+    return NextResponse.json(formattedRows, {
+      status: 200,
+      headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" },
+    });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error(error);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

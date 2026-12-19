@@ -66,7 +66,7 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ success: true, voucher: serializeVoucher(updated[0]) });
   } catch (error) {
     console.error("PATCH /api/dashboard/voucher/[id]:", error.message);
-    return NextResponse.json({ error: error.message || "Gagal memperbarui voucher." }, { status: 500 });
+    return NextResponse.json({ error: "Gagal memperbarui voucher." }, { status: 500 });
   } finally {
     connection.release();
   }
@@ -94,7 +94,8 @@ export async function DELETE(req, { params }) {
     });
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: error.message || "Gagal menghapus voucher." }, { status: 500 });
+    console.error(error);
+    return NextResponse.json({ error: "Gagal menghapus voucher." }, { status: 500 });
   } finally {
     connection.release();
   }

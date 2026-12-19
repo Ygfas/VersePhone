@@ -20,6 +20,7 @@ export async function GET(req) {
       totalArtikel: a[0].c,
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

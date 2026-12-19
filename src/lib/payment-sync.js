@@ -1,4 +1,4 @@
-import { getSnapClient } from "./midtrans";
+import { getSnapClient } from "./midtrans.js";
 
 /**
  * Satu sumber kebenaran untuk status pembayaran.

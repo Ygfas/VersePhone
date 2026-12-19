@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import { FloatingNav } from "@/components/ui/floating-navbar";
-import { IconHome, IconMessage, IconUser, IconBrandProducthunt, IconNews } from "@tabler/icons-react";
+import { Home, MessageCircle, User, Smartphone, Newspaper } from "lucide-react";
 import { StickyBanner } from '../ui/sticky-banner';
 import Link from 'next/link';
 
@@ -11,27 +11,27 @@ const navItems = [
     {
         name: "Home",
         link: "/",
-        icon: <IconHome className="h-4 w-4 text-neutral-500 dark:text-white" />,
+        icon: <Home className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
     {
         name: "Products",
         link: "/products",
-        icon: <IconBrandProducthunt className="h-4 w-4 text-neutral-500 dark:text-white" />,
+        icon: <Smartphone className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
     {
         name: "About",
         link: "/about",
-        icon: <IconUser className="h-4 w-4 text-neutral-500 dark:text-white" />,
+        icon: <User className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
     {
         name: "Contact",
         link: "/contacts",
-        icon: <IconMessage className="h-4 w-4 text-neutral-500 dark:text-white" />,
+        icon: <MessageCircle className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
     {
         name: "Artikel",
         link: "/artikel",
-        icon: <IconNews className="h-4 w-4 text-neutral-500 dark:text-white" />,
+        icon: <Newspaper className="h-4 w-4 text-neutral-500 dark:text-white" />,
     },
 ];
 

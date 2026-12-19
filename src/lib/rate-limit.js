@@ -4,13 +4,13 @@ import pool from "@/lib/db";
 // tidak disimpan di memori instance.
 // ponytail: satu query tulis + satu query baca per percobaan; naikkan ke Redis
 // kalau endpoint ini jadi hot path.
-export async function rateLimit(key, limit = 5, windowSec = 60) {
+export async function rateLimit(key, limit = 5, windowSec = 60, db = pool) {
   const now = Date.now();
   const windowStartMs = Math.floor(now / (windowSec * 1000)) * windowSec * 1000;
   const windowStart = new Date(windowStartMs).toISOString().slice(0, 19).replace("T", " ");
 
   try {
-    await pool.query(
+    await db.query(
       `INSERT INTO auth_rate_limit (rl_key, window_start, hits) VALUES (?, ?, 1)
        ON DUPLICATE KEY UPDATE
          hits = IF(window_start = VALUES(window_start), hits + 1, 1),
@@ -18,7 +18,7 @@ export async function rateLimit(key, limit = 5, windowSec = 60) {
       [key, windowStart]
     );
 
-    const [[row]] = await pool.query("SELECT hits FROM auth_rate_limit WHERE rl_key = ?", [key]);
+    const [[row]] = await db.query("SELECT hits FROM auth_rate_limit WHERE rl_key = ?", [key]);
     const hits = Number(row?.hits || 1);
 
     return {

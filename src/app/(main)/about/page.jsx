@@ -1,5 +1,10 @@
 'use client'
-import FlowingMenu from "@/components/ui/FlowingMenu"
+import dynamic from "next/dynamic";
+
+const FlowingMenu = dynamic(() => import("@/components/ui/FlowingMenu"), {
+    ssr: false,
+    loading: () => <div className="h-40" />,
+});
 import Reveal from "@/components/ui/reveal"
 
 

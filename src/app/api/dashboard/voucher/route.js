@@ -90,7 +90,7 @@ export async function POST(req) {
     return NextResponse.json({ success: true, id_voucher: result.insertId }, { status: 201 });
   } catch (error) {
     console.error("POST /api/dashboard/voucher:", error.message);
-    return NextResponse.json({ error: error.message || "Gagal menyimpan voucher." }, { status: 500 });
+    return NextResponse.json({ error: "Gagal menyimpan voucher." }, { status: 500 });
   } finally {
     connection.release();
   }

@@ -2,7 +2,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { FiGithub, FiTwitter, FiLinkedin, FiInstagram, FiArrowRight } from "react-icons/fi";
+import { Github, Twitter, Linkedin, Instagram, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils"; // Pastikan utilitas ini ada
 
 // 1. Variasi Animasi Container Utama (Stagger Effect)
@@ -71,10 +71,10 @@ const footerLinks = [
     },
 ];
 const socialMedias = [
-    { icon: FiGithub, href: "https://github.com/Ygfas", name: "GitHub" },
-    { icon: FiTwitter, href: "https://twitter.com", name: "Twitter" },
-    { icon: FiLinkedin, href: "https://linkedin.com", name: "LinkedIn" },
-    { icon: FiInstagram, href: "https://instagram.com", name: "Instagram" },
+    { icon: Github, href: "https://github.com/Ygfas", name: "GitHub" },
+    { icon: Twitter, href: "https://twitter.com", name: "Twitter" },
+    { icon: Linkedin, href: "https://linkedin.com", name: "LinkedIn" },
+    { icon: Instagram, href: "https://instagram.com", name: "Instagram" },
 ];
 
 export const InteractiveFooter = ({ className }) => {
@@ -112,7 +112,7 @@ export const InteractiveFooter = ({ className }) => {
                                 whileTap={{ scale: 0.95 }}
                                 className="flex w-20 size-10 items-center justify-center rounded-full bg-neutral-900 text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-neutral-900"
                             >
-                                <FiArrowRight />
+                                <ArrowRight />
                             </motion.button>
                         </div>
                     </motion.div>

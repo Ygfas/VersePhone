@@ -25,7 +25,7 @@ export async function GET(req) {
 
   try {
     const [rows] = await pool.query(
-      "SELECT id_user, username, email, no_hp, foto_profile, role FROM `user` WHERE id_user = ? LIMIT 1",
+      "SELECT id_user, username, email, no_hp, foto_profile, role, token_version FROM `user` WHERE id_user = ? LIMIT 1",
       [session.id_user]
     );
     if (rows.length === 0) {
@@ -33,7 +33,8 @@ export async function GET(req) {
     }
     return NextResponse.json({ user: publicUser(rows[0]) });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -76,7 +77,7 @@ export async function PUT(req) {
     ]);
 
     const [rows] = await pool.query(
-      "SELECT id_user, username, email, no_hp, foto_profile, role FROM `user` WHERE id_user = ? LIMIT 1",
+      "SELECT id_user, username, email, no_hp, foto_profile, role, token_version FROM `user` WHERE id_user = ? LIMIT 1",
       [session.id_user]
     );
     if (rows.length === 0) {
@@ -84,7 +85,7 @@ export async function PUT(req) {
     }
 
     const user = publicUser(rows[0]);
-    const token = signAuthToken(user);
+    const token = signAuthToken({ ...user, token_version: rows[0].token_version });
 
     // Sinkronkan cookie sesi web dengan data profil terbaru
     const cookieStore = await cookies();
@@ -92,6 +93,7 @@ export async function PUT(req) {
 
     return NextResponse.json({ user, token, message: "Profil berhasil diperbarui." });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }

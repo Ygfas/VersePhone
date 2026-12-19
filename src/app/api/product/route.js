@@ -1,34 +1,38 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
+import { PRODUK_LIST_SQL, petakanGambarProduk } from "@/lib/products-query";
 
-export async function GET() {
+export async function GET(req) {
   try {
-    const [rows] = await pool.query(`
-      SELECT p.id_produk, p.nama, p.jenis, d.*,
-        d.\`main camera\` AS main_camera,
-        d.\`selfie camera\` AS selfie_camera,
-        (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
-        (SELECT ROUND(AVG(rv.rating), 1) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS rating_average
-      FROM produk p
-      LEFT JOIN detail_produk d ON d.id_detail_produk = (
-        SELECT d2.id_detail_produk FROM detail_produk d2
-         WHERE d2.id_produk = p.id_produk
-         ORDER BY d2.harga ASC LIMIT 1
-      )
-    `);
+    const [rows] = await pool.query(PRODUK_LIST_SQL);
+    let formattedRows = petakanGambarProduk(rows);
 
-    const formattedRows = rows.map((item) => ({
-      ...item,
-      gambar: item.id_produk ? `/api/product/image/${item.id_produk}` : null,
-    }));
+    // Pagination opsional lewat ?limit=&page=; tanpa parameter tetap kirim semua
+    // (mobile memakai array penuh, jadi bentuk respons lama dipertahankan).
+    const { searchParams } = new URL(req.url);
+    const parsedLimit = parseInt(searchParams.get("limit") || "0", 10) || 0;
+    const limit = parsedLimit > 0 ? Math.min(100, parsedLimit) : 0;
+    if (limit > 0) {
+      const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+      const total = formattedRows.length;
+      formattedRows = formattedRows.slice((page - 1) * limit, page * limit);
+      return NextResponse.json(formattedRows, {
+        status: 200,
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "X-Total-Count": String(total),
+        },
+      });
+    }
 
     return NextResponse.json(formattedRows, {
       status: 200,
       headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
     });
   } catch (error) {
+    console.error(error);
     return NextResponse.json(
-      { error: "Gagal mengambil data produk", details: error.message },
+      { error: "Gagal mengambil data produk" },
       { status: 500 }
     );
   }

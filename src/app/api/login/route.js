@@ -89,7 +89,7 @@ export async function POST(request) {
 
     // Cookie httpOnly berisi token bertanda tangan (bukan JSON polos) supaya
     // tidak bisa dipalsukan dari browser dan tetap bisa diverifikasi server.
-    const token = signAuthToken(userData);
+    const token = signAuthToken({ ...userData, token_version: user.token_version });
 
     const cookieStore = await cookies();
     cookieStore.set("user_session", token, sessionCookieOptions());

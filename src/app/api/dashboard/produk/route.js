@@ -181,7 +181,7 @@ export async function POST(req) {
   } catch (e) {
     await connection.rollback();
     console.error("POST /api/dashboard/produk Error:", e.message);
-    return NextResponse.json({ error: e.message || "Gagal menambah produk." }, { status: 500 });
+    return NextResponse.json({ error: "Gagal menambah produk." }, { status: 500 });
   } finally {
     connection.release();
   }

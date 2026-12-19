@@ -268,7 +268,7 @@ export async function POST(req) {
   } catch (e) {
     await connection.rollback();
     console.error("POST /api/dashboard/invoice Error:", e.message);
-    return NextResponse.json({ error: e.message || "Gagal membuat transaksi." }, { status: 500 });
+    return NextResponse.json({ error: "Gagal membuat transaksi." }, { status: 500 });
   } finally {
     connection.release();
   }

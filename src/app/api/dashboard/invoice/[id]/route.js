@@ -97,7 +97,8 @@ export async function GET(req, { params }) {
       history: auditRows,
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   }
 }
 
@@ -225,7 +226,8 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ success: true, status: nextStatus });
   } catch (e) {
     await connection.rollback();
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }
@@ -272,7 +274,8 @@ export async function DELETE(req, { params }) {
     return NextResponse.json({ success: true });
   } catch (e) {
     await connection.rollback();
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error(e);
+    return NextResponse.json({ error: "Terjadi kesalahan pada server." }, { status: 500 });
   } finally {
     connection.release();
   }

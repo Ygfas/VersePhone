@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- pratinjau blob:/URL relatif tidak didukung next/image */
 "use client";
 import React, { useEffect, useId, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";

@@ -141,7 +141,7 @@ export default function Content() {
                                 spotlightColor="rgba(0, 229, 255, 0.2)"
                             >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
+                                <Image width={0} height={0} sizes="100vw" unoptimized
                                     src={iklan.gambar}
                                     alt={iklan.title}
                                     className={
