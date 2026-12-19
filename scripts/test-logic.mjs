@@ -218,6 +218,23 @@ test('products-query: kolom detail & pemetaan gambar', async () => {
   ]);
 });
 
+test('kategori: slug & validasi input', async () => {
+  const k = await import('../src/lib/kategori.js');
+  assert.equal(k.slugifyKategori('  Perangkat Seluler Lain '), 'perangkat-seluler-lain');
+  assert.equal(k.slugifyKategori('Aksesoris & Charger'), 'aksesoris-charger');
+  assert.equal(k.slugifyKategori('!!!'), '');
+  assert.equal(k.slugifyKategori(null), '');
+  const ok = k.validasiKategoriInput({ nama: '  Alat   Elektronik ', deskripsi: 'TV, audio' });
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(ok.data, { nama: 'Alat Elektronik', slug: 'alat-elektronik', deskripsi: 'TV, audio' });
+  const bad = k.validasiKategoriInput({ nama: 'A' });
+  assert.ok(bad.errors.nama);
+  const simbol = k.validasiKategoriInput({ nama: '!!!' });
+  assert.ok(simbol.errors.nama);
+  const panjang = k.validasiKategoriInput({ nama: 'x'.repeat(51) });
+  assert.ok(panjang.errors.nama);
+});
+
 test('voucher: serializeVoucher mengubah angka/boolean dan menyertakan status', () => {
   const hasil = serializeVoucher({
     kode: 'X1', tipe: 'nominal', nilai: '10000', min_belanja: '0', maks_diskon: null,
