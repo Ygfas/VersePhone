@@ -126,4 +126,70 @@ await pool.query(`CREATE TABLE IF NOT EXISTS oauth_state (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 console.log("tabel oauth_state : siap");
 
+// Kategori produk: tabel, kolom produk.id_kategori, seed 4 kategori, backfill produk lama,
+// dan RAM '-' untuk produk non-HP.
+await pool.query(`CREATE TABLE IF NOT EXISTS kategori (
+  id_kategori INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(50) NOT NULL,
+  slug VARCHAR(60) NOT NULL,
+  deskripsi VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_kategori_nama (nama),
+  UNIQUE KEY uniq_kategori_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+console.log("tabel kategori : siap");
+
+{
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'produk' AND column_name = 'id_kategori'`
+  );
+  if (Number(n) === 0) {
+    await pool.query("ALTER TABLE produk ADD COLUMN id_kategori INT NULL");
+    const [[{ ni }]] = await pool.query(
+      `SELECT COUNT(*) AS ni FROM information_schema.statistics
+        WHERE table_schema = DATABASE() AND table_name = 'produk' AND index_name = 'idx_produk_kategori'`
+    );
+    if (Number(ni) === 0) {
+      await pool.query("CREATE INDEX idx_produk_kategori ON produk (id_kategori)");
+    }
+    console.log("kolom produk.id_kategori : dibuat");
+  } else {
+    console.log("kolom produk.id_kategori : sudah ada");
+  }
+}
+
+for (const [nama, slug, deskripsi] of [
+  ["Handphone", "handphone", "Smartphone dan ponsel layar sentuh."],
+  ["Perangkat Seluler Lain", "perangkat-seluler-lain", "Tablet, smartwatch, dan perangkat seluler lainnya."],
+  ["Aksesoris", "aksesoris", "Charger, casing, kabel, power bank, dan pelengkap gadget."],
+  ["Alat Elektronik", "alat-elektronik", "TV, audio, laptop, dan peralatan elektronik."],
+]) {
+  await pool.query(
+    "INSERT IGNORE INTO kategori (nama, slug, deskripsi) VALUES (?, ?, ?)",
+    [nama, slug, deskripsi]
+  );
+}
+
+await pool.query(
+  `UPDATE produk SET id_kategori = (SELECT id_kategori FROM kategori WHERE slug = 'handphone')
+    WHERE id_kategori IS NULL`
+);
+
+{
+  const [[{ ramType }]] = await pool.query(
+    `SELECT COLUMN_TYPE AS ramType FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'detail_produk' AND column_name = 'RAM'`
+  );
+  if (ramType && !String(ramType).includes("'-'")) {
+    await pool.query(
+      "ALTER TABLE detail_produk MODIFY RAM ENUM('3','4','6','8','12','16','32','-') NOT NULL"
+    );
+    console.log("detail_produk.RAM : tambah '-'");
+  } else {
+    console.log("detail_produk.RAM : sudah ada '-'");
+  }
+}
+console.log("kategori produk : siap");
+
 await pool.end();
