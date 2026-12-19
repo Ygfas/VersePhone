@@ -5,7 +5,7 @@ import { formatPrice } from "@/lib/products";
 import Image from "next/image";
 
 const EMPTY_FORM = {
-  nama: "", harga: "", stok: "",
+  nama: "", harga: "", stok: "", id_kategori: "",
   jenis: "", RAM: "", ROM: "", SOC: "", jaringan: "", warna: "",
   main_camera: "", selfie_camera: "", battery: "", charging: "", os: "",
   deskripsi: "",
@@ -20,6 +20,7 @@ export default function ProdukPage() {
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState(null);
+  const [kategoriList, setKategoriList] = useState([]);
 
  const load = useCallback(async (q = "") => {
     setLoading(true);
@@ -43,13 +44,20 @@ export default function ProdukPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    fetch("/api/dashboard/kategori")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => setKategoriList(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
+
   const handleSearch = (e) => {
     e.preventDefault();
     load(query);
   };
 
   const openCreate = () => {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, id_kategori: kategoriList[0] ? String(kategoriList[0].id_kategori) : "" });
     setEditId(null);
     setImageFile(null);
     setModal("create");
@@ -58,6 +66,7 @@ export default function ProdukPage() {
   const openEdit = (r) => {
     setForm({
       nama: r.nama || "", harga: r.harga || "", stok: r.stok || "",
+      id_kategori: r.id_kategori != null ? String(r.id_kategori) : "",
       jenis: r.jenis || "", RAM: r.RAM || "", ROM: r.ROM || "",
       SOC: r.SOC || "", jaringan: r.jaringan || "", warna: r.warna || "",
       main_camera: r.main_camera || "", selfie_camera: r.selfie_camera || "",
@@ -68,6 +77,11 @@ export default function ProdukPage() {
     setImageFile(null);
     setModal("edit");
   };
+
+  const selectedKategori = kategoriList.find(
+    (k) => String(k.id_kategori) === String(form.id_kategori)
+  );
+  const isHp = !selectedKategori || selectedKategori.slug === "handphone";
 
  const handleSave = async () => {
     setSaving(true);
@@ -104,12 +118,16 @@ export default function ProdukPage() {
     load(query);
   };
 
-  const fields = [
-    ["nama", "Nama Brand"], ["harga", "Harga (juta)"], ["stok", "Stok"],
-    ["jenis", "Jenis / Model"], ["RAM", "RAM (GB)"], ["ROM", "ROM"],
-    ["SOC", "Processor (SoC)"], ["jaringan", "Jaringan"], ["warna", "Warna"],
-    ["main_camera", "Kamera Utama"], ["selfie_camera", "Kamera Selfie"],
-    ["battery", "Baterai"], ["charging", "Charging"], ["os", "OS"],
+  const baseFields = [
+    ["nama", "Nama Brand"], ["jenis", "Jenis / Model"],
+    ["harga", "Harga (juta)"], ["stok", "Stok"],
+    ["warna", "Warna / Varian"],
+  ];
+  const hpFields = [
+    ["RAM", "RAM (GB)"], ["ROM", "ROM"], ["SOC", "Processor (SoC)"],
+    ["jaringan", "Jaringan"], ["main_camera", "Kamera Utama"],
+    ["selfie_camera", "Kamera Selfie"], ["battery", "Baterai"],
+    ["charging", "Charging"], ["os", "OS"],
   ];
 
   return (
@@ -174,6 +192,7 @@ export default function ProdukPage() {
               <div className="p-3">
                 <p className="font-semibold text-gray-900 text-sm">{r.nama}</p>
                 <p className="text-xs text-gray-400 mt-0.5 truncate">{r.jenis}</p>
+                <p className="text-[11px] text-gray-400 mt-0.5">{r.kategori || "Tanpa kategori"}</p>
                 <p className="text-sm font-bold text-gray-800 mt-1.5">
                   {formatPrice((Number(r.harga) || 0) * 1000000)}
                 </p>
@@ -214,7 +233,22 @@ export default function ProdukPage() {
             </div>
             <div className="overflow-y-auto flex-1 px-6 py-4">
               <div className="grid grid-cols-2 gap-3">
-                {fields.map(([key, label]) => (
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-500 mb-1 block">Kategori Produk</label>
+                  <select
+                    value={form.id_kategori}
+                    onChange={(e) => setForm({ ...form, id_kategori: e.target.value })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400 bg-white"
+                  >
+                    <option value="">Pilih kategori...</option>
+                    {kategoriList.map((k) => (
+                      <option key={k.id_kategori} value={String(k.id_kategori)}>
+                        {k.nama}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {baseFields.map(([key, label]) => (
                   <div key={key}>
                     <label className="text-xs text-gray-500 mb-1 block">{label}</label>
                     <input
@@ -224,6 +258,18 @@ export default function ProdukPage() {
                     />
                   </div>
                 ))}
+                {isHp
+                  ? hpFields.map(([key, label]) => (
+                      <div key={key}>
+                        <label className="text-xs text-gray-500 mb-1 block">{label}</label>
+                        <input
+                          value={form[key]}
+                          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                        />
+                      </div>
+                    ))
+                  : null}
                 <div className="col-span-2">
                   <label className="text-xs text-gray-500 mb-1 block">Deskripsi Produk (teks panjang)</label>
                   <textarea
