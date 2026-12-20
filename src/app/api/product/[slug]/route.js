@@ -20,8 +20,8 @@ export async function GET(request, { params }) {
        FROM produk p
        LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
-       WHERE LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-')) = ?
-          OR LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-')) = ?
+       WHERE TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-'))) = ?
+          OR TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-'))) = ?
           OR p.id_produk = ?`,
       [slug, slug, idFallback]
     );
