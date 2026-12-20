@@ -8,6 +8,50 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_RAM = new Set(["3", "4", "6", "8", "12", "16", "32", "-"]);
 
+function parseVariantsField(fd) {
+  const raw = fd.get("variants");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(String(raw));
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function validasiVarianHp(list) {
+  const seen = new Set();
+  const out = [];
+  for (const v of list) {
+    const item = {
+      id_detail_produk: v?.id_detail_produk ? Number(v.id_detail_produk) : null,
+      RAM: String(v?.RAM ?? "").trim(),
+      ROM: String(v?.ROM ?? "").trim(),
+      harga: Number(v?.harga),
+      stok: parseInt(String(v?.stok ?? ""), 10),
+    };
+    if (!ALLOWED_RAM.has(item.RAM) || item.RAM === "-") {
+      return { error: "Pilihan RAM tidak valid (gunakan 3, 4, 6, 8, 12, 16, atau 32)." };
+    }
+    if (!item.ROM || item.ROM.length > 11) {
+      return { error: "ROM varian wajib diisi (maks 11 karakter)." };
+    }
+    if (!Number.isFinite(item.harga) || item.harga <= 0) {
+      return { error: "Harga varian harus lebih besar dari 0." };
+    }
+    if (!Number.isInteger(item.stok) || item.stok < 0) {
+      return { error: "Stok varian harus bilangan bulat 0 atau lebih." };
+    }
+    const key = `${item.RAM}|${item.ROM}`;
+    if (seen.has(key)) {
+      return { error: `Varian ${item.RAM}/${item.ROM} duplikat.` };
+    }
+    seen.add(key);
+    out.push(item);
+  }
+  return { variants: out };
+}
+
 export async function GET(req, { params }) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
@@ -26,7 +70,7 @@ export async function GET(req, { params }) {
        LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE p.id_produk = ?
-       LIMIT 1`,
+       ORDER BY d.harga ASC, d.id_detail_produk ASC`,
       [id]
     );
 
@@ -35,8 +79,18 @@ export async function GET(req, { params }) {
     }
 
     const r = rows[0];
+    const variants = rows
+      .filter((x) => x.id_detail_produk != null)
+      .map((x) => ({
+        id_detail_produk: x.id_detail_produk,
+        RAM: x.RAM,
+        ROM: x.ROM,
+        harga: x.harga,
+        stok: x.stok,
+      }));
     return NextResponse.json({
       ...r,
+      variants,
       hargaIdr: toIdr(r.harga),
       imageUrl: r.has_image ? `/api/product/image/${r.id_produk}` : null,
     });
@@ -56,10 +110,10 @@ export async function PUT(req, { params }) {
     const fd = await req.formData();
     const nama = String(fd.get("nama") || "").trim();
     const jenis = String(fd.get("jenis") || "").trim();
-    const hargaNum = Number(fd.get("harga"));
-    const stokNum = parseInt(String(fd.get("stok") ?? "0"), 10);
-    const RAM = String(fd.get("RAM") || "8").trim();
-    const ROM = String(fd.get("ROM") || "256 GB").trim();
+    let hargaNum = Number(fd.get("harga"));
+    let stokNum = parseInt(String(fd.get("stok") ?? "0"), 10);
+    let RAM = String(fd.get("RAM") || "8").trim();
+    let ROM = String(fd.get("ROM") || "256 GB").trim();
     const SOC = String(fd.get("SOC") || "-").trim();
     const jaringan = String(fd.get("jaringan") || "5G").trim();
     const warna = String(fd.get("warna") || "").trim();
@@ -72,6 +126,14 @@ export async function PUT(req, { params }) {
     const deskripsi = deskripsiRaw ? deskripsiRaw.slice(0, 8000) : null;
     const gambarFile = fd.get("gambar");
     const idKategoriNum = parseInt(String(fd.get("id_kategori") ?? ""), 10) || 0;
+    const parsedVariants = parseVariantsField(fd);
+
+    if (parsedVariants) {
+      if (!Number.isFinite(hargaNum) || hargaNum <= 0) hargaNum = Number(parsedVariants[0]?.harga);
+      if (!Number.isInteger(stokNum) || stokNum < 0) stokNum = parseInt(String(parsedVariants[0]?.stok ?? ""), 10);
+      if (parsedVariants[0]?.RAM) RAM = String(parsedVariants[0].RAM).trim();
+      if (parsedVariants[0]?.ROM) ROM = String(parsedVariants[0].ROM).trim();
+    }
 
     if (nama.length < 2) {
       return NextResponse.json({ error: "Nama brand minimal 2 karakter." }, { status: 400 });
@@ -127,26 +189,90 @@ export async function PUT(req, { params }) {
     }
     const isHp = kategoriSlug === "handphone";
 
-    await connection.query(
-      `UPDATE detail_produk SET RAM=?, ROM=?, SOC=?, jaringan=?, warna=?, harga=?, stok=?,
-       \`main camera\`=?, \`selfie camera\`=?, battery=?, charging=?, os=?
-       WHERE id_produk = ?`,
-      [
-        isHp ? RAM : "-",
-        isHp ? ROM : "-",
-        isHp ? SOC : "-",
-        isHp ? jaringan : "-",
-        isHp ? (warna || "Hitam") : warna,
-        hargaNum,
-        stokNum,
-        isHp ? main_camera : "-",
-        isHp ? selfie_camera : "-",
-        isHp ? battery : "-",
-        isHp ? charging : "-",
-        isHp ? os : "-",
-        id,
-      ]
+    let variants;
+    if (isHp) {
+      const base = parsedVariants || [{ RAM, ROM, harga: hargaNum, stok: stokNum }];
+      const cek = validasiVarianHp(base);
+      if (cek.error) {
+        await connection.rollback();
+        return NextResponse.json({ error: cek.error }, { status: 400 });
+      }
+      variants = cek.variants;
+    } else {
+      variants = [{ RAM: "-", ROM: "-", harga: hargaNum, stok: stokNum }];
+    }
+
+    const shared = [
+      isHp ? SOC : "-",
+      isHp ? jaringan : "-",
+      isHp ? (warna || "Hitam") : warna,
+      isHp ? main_camera : "-",
+      isHp ? selfie_camera : "-",
+      isHp ? battery : "-",
+      isHp ? charging : "-",
+      isHp ? os : "-",
+    ];
+
+    const [existingRows] = await connection.query(
+      "SELECT id_detail_produk, RAM, ROM FROM detail_produk WHERE id_produk = ? ORDER BY id_detail_produk ASC",
+      [id]
     );
+    const existingById = new Map(existingRows.map((r) => [Number(r.id_detail_produk), r]));
+    const usedIds = new Set();
+
+    for (const v of variants) {
+      let targetId = null;
+      if (v.id_detail_produk && existingById.has(Number(v.id_detail_produk))) {
+        targetId = Number(v.id_detail_produk);
+      } else {
+        const cocok = existingRows.find(
+          (r) => !usedIds.has(Number(r.id_detail_produk)) && r.RAM === v.RAM && r.ROM === v.ROM
+        );
+        if (cocok) targetId = Number(cocok.id_detail_produk);
+      }
+
+      if (targetId) {
+        usedIds.add(targetId);
+        await connection.query(
+          `UPDATE detail_produk SET RAM=?, ROM=?, SOC=?, jaringan=?, warna=?, harga=?, stok=?,
+           \`main camera\`=?, \`selfie camera\`=?, battery=?, charging=?, os=?
+           WHERE id_detail_produk = ? AND id_produk = ?`,
+          [v.RAM, v.ROM, ...shared.slice(0, 2), shared[2], v.harga, v.stok, ...shared.slice(3), targetId, id]
+        );
+      } else {
+        await connection.query(
+          `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, v.RAM, v.ROM, ...shared.slice(0, 2), shared[2], v.harga, v.stok, ...shared.slice(3)]
+        );
+      }
+    }
+
+    const removedIds = existingRows
+      .map((r) => Number(r.id_detail_produk))
+      .filter((rid) => !usedIds.has(rid));
+    for (const rid of removedIds) {
+      const [[trx]] = await connection.query(
+        "SELECT COUNT(*) AS c FROM transaksi WHERE id_detail_produk = ?",
+        [rid]
+      );
+      const [[oi]] = await connection.query(
+        "SELECT COUNT(*) AS c FROM order_item WHERE id_detail_produk = ?",
+        [rid]
+      );
+      if (Number(trx?.c || 0) > 0 || Number(oi?.c || 0) > 0) {
+        await connection.rollback();
+        return NextResponse.json(
+          { error: "Varian yang sudah dipakai transaksi tidak bisa dihapus. Ubah stoknya menjadi 0." },
+          { status: 409 }
+        );
+      }
+      await connection.query("DELETE FROM cart_item WHERE id_detail_produk = ?", [rid]);
+      await connection.query("DELETE FROM detail_produk WHERE id_detail_produk = ? AND id_produk = ?", [
+        rid,
+        id,
+      ]);
+    }
 
     if (gambarFile && typeof gambarFile.arrayBuffer === "function" && gambarFile.size > 0) {
       if (gambarFile.size > 4 * 1024 * 1024) {
@@ -170,11 +296,11 @@ export async function PUT(req, { params }) {
       action: "UPDATE_PRODUCT",
       entity: "produk",
       entityId: id,
-      detail: `${nama} ${jenis || ""} (Stok: ${stokNum}, Harga: ${hargaNum} jt)`,
+      detail: `${nama} ${jenis || ""} (${variants.length} varian, Stok: ${stokNum}, Harga: ${hargaNum} jt)`,
     });
 
     await connection.commit();
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, variants: variants.length });
   } catch (e) {
     await connection.rollback();
     console.error(e);
@@ -218,6 +344,10 @@ export async function DELETE(req, { params }) {
           { status: 409 }
         );
       }
+      await connection.query(
+        `DELETE FROM cart_item WHERE id_detail_produk IN (${detailIds.map(() => "?").join(",")})`,
+        detailIds
+      );
     }
 
     await connection.query("DELETE FROM detail_produk WHERE id_produk = ?", [id]);

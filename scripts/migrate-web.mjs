@@ -192,4 +192,34 @@ await pool.query(
 }
 console.log("kategori produk : siap");
 
+// Harga resmi (mis. Rp 24.499.000) butuh 3 desimal dalam satuan juta
+// (24.499), jadi kolom harga dinaikkan presisinya dari DECIMAL(12,2).
+{
+  const [[{ t }]] = await pool.query(
+    `SELECT COLUMN_TYPE AS t FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'detail_produk' AND column_name = 'harga'`
+  );
+  if (t && !String(t).includes(",3)")) {
+    await pool.query("ALTER TABLE detail_produk MODIFY harga DECIMAL(12,3) NOT NULL DEFAULT 0.000");
+    console.log("detail_produk.harga : presisi 3 desimal");
+  } else {
+    console.log("detail_produk.harga : presisi 3 desimal sudah ada");
+  }
+}
+
+// Satu produk bisa punya beberapa varian (baris detail_produk) per RAM/ROM.
+// Unik per (id_produk, RAM, ROM) supaya varian tidak dobel.
+{
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.statistics
+      WHERE table_schema = DATABASE() AND table_name = 'detail_produk' AND index_name = 'uniq_detail_varian'`
+  );
+  if (Number(n) === 0) {
+    await pool.query("CREATE UNIQUE INDEX uniq_detail_varian ON detail_produk (id_produk, RAM, ROM)");
+    console.log("index uniq_detail_varian : dibuat");
+  } else {
+    console.log("index uniq_detail_varian : sudah ada");
+  }
+}
+
 await pool.end();

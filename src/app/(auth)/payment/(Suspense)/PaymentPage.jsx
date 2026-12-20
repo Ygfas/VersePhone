@@ -18,6 +18,7 @@ export default function PaymentPage() {
     const slug = params.get("slug");
     const selectedColor = params.get("warna") || "";
     const selectedStorage = params.get("storage") || "";
+    const variantId = Number(params.get("id_detail_produk")) || null;
 
     const [step, setStep] = useState(0);
     const [product, setProduct] = useState(null);
@@ -34,7 +35,21 @@ export default function PaymentPage() {
         if (!slug) return;
         fetch(`/api/product/${slug}`)
             .then((r) => r.json())
-            .then(setProduct)
+            .then((data) => {
+                if (variantId && Array.isArray(data?.variants)) {
+                    const v = data.variants.find((x) => Number(x.id_detail_produk) === variantId);
+                    if (v) {
+                        setProduct({
+                            ...data,
+                            id_detail_produk: v.id_detail_produk,
+                            price: v.price,
+                            stock: v.stok,
+                        });
+                        return;
+                    }
+                }
+                setProduct(data);
+            })
             .catch(console.error);
     }, [slug]);
 
@@ -114,6 +129,7 @@ export default function PaymentPage() {
                                     info={info}
                                     product={product}
                                     productId={productId}
+                                    idDetailProduk={variantId}
                                     selectedColor={selectedColor}
                                     selectedStorage={selectedStorage}
                                     onBack={() => setStep(1)}

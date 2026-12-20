@@ -5,7 +5,7 @@ import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 // ─── STEP 3: Upload Bukti + Submit ────────────────────────────────────────────
-function StepBukti({ info, product, productId, selectedColor, selectedStorage, onBack, onDone }) {
+function StepBukti({ info, product, productId, idDetailProduk, selectedColor, selectedStorage, onBack, onDone }) {
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -41,6 +41,7 @@ function StepBukti({ info, product, productId, selectedColor, selectedStorage, o
         try {
             const fd = new FormData();
             fd.append("id_produk", productId);
+            if (idDetailProduk) fd.append("id_detail_produk", String(idDetailProduk));
             fd.append("first_name", info.first_name);
             fd.append("user_name", info.user_name);
             fd.append("alamat", info.alamat);

@@ -20,6 +20,7 @@ export async function POST(req) {
         connection,
         {
           id_produk: formData.get("id_produk"),
+          id_detail_produk: formData.get("id_detail_produk"),
           first_name: formData.get("first_name"),
           user_name: formData.get("user_name"),
           alamat: formData.get("alamat"),

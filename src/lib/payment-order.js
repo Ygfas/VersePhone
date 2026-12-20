@@ -34,18 +34,19 @@ async function validasiIdAlamat(connection, id_alamat) {
 
 // ── Manual upload bukti transfer (multipart/form-data) ──
 export async function catatPesananManual(connection, data, file) {
-  const { id_produk, first_name, user_name, alamat, no_tlp_or_email, id_user, id_alamat } = data;
+  const { id_produk, id_detail_produk: idDetailInput, first_name, user_name, alamat, no_tlp_or_email, id_user, id_alamat } = data;
 
   if (!id_produk || !first_name || !user_name || !alamat || !no_tlp_or_email) {
     return { error: "Semua field wajib diisi.", status: 400 };
   }
 
-  const pid = Number(id_produk);
+  const pid = Number(idDetailInput || id_produk);
   const [detailRows] = await connection.query(
     `SELECT id_detail_produk, stok, harga FROM detail_produk 
      WHERE id_detail_produk = ? OR id_produk = ? 
+     ORDER BY CASE WHEN id_detail_produk = ? THEN 0 ELSE 1 END
      LIMIT 1 FOR UPDATE`,
-    [pid, pid]
+    [pid, pid, pid]
   );
 
   if (detailRows.length === 0 || detailRows[0].stok < 1) {

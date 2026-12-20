@@ -4,12 +4,17 @@ import { Search, Plus, Pencil, Trash2, X, RefreshCw } from "lucide-react";
 import { formatPrice } from "@/lib/products";
 import Image from "next/image";
 
+const RAM_OPTIONS = ["3", "4", "6", "8", "12", "16", "32"];
+
 const EMPTY_FORM = {
-  nama: "", harga: "", stok: "", id_kategori: "",
-  jenis: "", RAM: "", ROM: "", SOC: "", jaringan: "", warna: "",
-  main_camera: "", selfie_camera: "", battery: "", charging: "", os: "",
+  nama: "", id_kategori: "",
+  jenis: "", jaringan: "", warna: "",
+  SOC: "", main_camera: "", selfie_camera: "", battery: "", charging: "", os: "",
   deskripsi: "",
+  harga: "", stok: "",
 };
+
+const EMPTY_VARIANT = () => ({ RAM: "8", ROM: "", harga: "", stok: "" });
 
 export default function ProdukPage() {
   const [rows, setRows] = useState([]);
@@ -17,23 +22,22 @@ export default function ProdukPage() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null); // null | 'create' | 'edit'
   const [form, setForm] = useState(EMPTY_FORM);
+  const [variants, setVariants] = useState([]);
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [kategoriList, setKategoriList] = useState([]);
 
- const load = useCallback(async (q = "") => {
+  const load = useCallback(async (q = "") => {
     setLoading(true);
     try {
       const res = await fetch(`/api/dashboard/produk?q=${encodeURIComponent(q)}`);
       const data = await res.json();
-      
-      // Mencegah error .map() dengan memastikan data adalah array
       if (Array.isArray(data)) {
         setRows(data);
       } else {
         console.error("API Error:", data);
-        setRows([]); // Set ke array kosong jika gagal
+        setRows([]);
       }
     } catch (error) {
       console.error("Fetch failed:", error);
@@ -58,24 +62,43 @@ export default function ProdukPage() {
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM, id_kategori: kategoriList[0] ? String(kategoriList[0].id_kategori) : "" });
+    setVariants([EMPTY_VARIANT()]);
     setEditId(null);
     setImageFile(null);
     setModal("create");
   };
 
-  const openEdit = (r) => {
+  const openEdit = async (r) => {
     setForm({
-      nama: r.nama || "", harga: r.harga || "", stok: r.stok || "",
-      id_kategori: r.id_kategori != null ? String(r.id_kategori) : "",
-      jenis: r.jenis || "", RAM: r.RAM || "", ROM: r.ROM || "",
-      SOC: r.SOC || "", jaringan: r.jaringan || "", warna: r.warna || "",
+      nama: r.nama || "", id_kategori: r.id_kategori != null ? String(r.id_kategori) : "",
+      jenis: r.jenis || "", SOC: r.SOC || "", jaringan: r.jaringan || "", warna: r.warna || "",
       main_camera: r.main_camera || "", selfie_camera: r.selfie_camera || "",
       battery: r.battery || "", charging: r.charging || "", os: r.os || "",
-      deskripsi: r.deskripsi || "",
+      deskripsi: r.deskripsi || "", harga: r.harga || "", stok: r.stok != null ? String(r.stok) : "",
     });
+    setVariants([{ id_detail_produk: r.id_detail_produk, RAM: r.RAM || "8", ROM: r.ROM || "", harga: r.harga || "", stok: r.stok != null ? String(r.stok) : "" }]);
     setEditId(r.id_produk);
     setImageFile(null);
     setModal("edit");
+    try {
+      const res = await fetch(`/api/dashboard/produk/${r.id_produk}`);
+      if (res.ok) {
+        const detail = await res.json();
+        if (Array.isArray(detail.variants) && detail.variants.length > 0) {
+          setVariants(
+            detail.variants.map((v) => ({
+              id_detail_produk: v.id_detail_produk,
+              RAM: v.RAM || "8",
+              ROM: v.ROM || "",
+              harga: v.harga != null ? String(v.harga) : "",
+              stok: v.stok != null ? String(v.stok) : "",
+            }))
+          );
+        }
+      }
+    } catch {
+      // pakai data baris list sebagai fallback
+    }
   };
 
   const selectedKategori = kategoriList.find(
@@ -83,11 +106,31 @@ export default function ProdukPage() {
   );
   const isHp = !selectedKategori || selectedKategori.slug === "handphone";
 
- const handleSave = async () => {
+  const setVariantField = (idx, key, value) => {
+    setVariants((prev) => prev.map((v, i) => (i === idx ? { ...v, [key]: value } : v)));
+  };
+
+  const handleSave = async () => {
     setSaving(true);
     try {
       const fd = new FormData();
-      Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+      const basePayload = {
+        ...form,
+        RAM: variants[0]?.RAM || "8",
+        ROM: variants[0]?.ROM || "",
+        harga: variants[0]?.harga || form.harga,
+        stok: variants[0]?.stok ?? form.stok,
+      };
+      Object.entries(basePayload).forEach(([k, v]) => fd.append(k, v ?? ""));
+      if (isHp) {
+        fd.append("variants", JSON.stringify(variants.map((v) => ({
+          id_detail_produk: v.id_detail_produk || undefined,
+          RAM: v.RAM,
+          ROM: v.ROM,
+          harga: v.harga,
+          stok: v.stok,
+        }))));
+      }
       if (imageFile) fd.append("gambar", imageFile);
 
       let res;
@@ -97,7 +140,6 @@ export default function ProdukPage() {
         res = await fetch(`/api/dashboard/produk/${editId}`, { method: "PUT", body: fd });
       }
 
-      // Ambil pesan error dari server jika ada
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Gagal menyimpan data ke database");
@@ -106,7 +148,7 @@ export default function ProdukPage() {
       setModal(null);
       load(query);
     } catch (err) {
-      alert(`Error: ${err.message}`); // Tampilkan pesan error ke layar
+      alert(`Error: ${err.message}`);
       console.error("Save Error:", err);
     }
     setSaving(false);
@@ -120,14 +162,12 @@ export default function ProdukPage() {
 
   const baseFields = [
     ["nama", "Nama Brand"], ["jenis", "Jenis / Model"],
-    ["harga", "Harga (juta)"], ["stok", "Stok"],
     ["warna", "Warna / Varian"],
   ];
   const hpFields = [
-    ["RAM", "RAM (GB)"], ["ROM", "ROM"], ["SOC", "Processor (SoC)"],
-    ["jaringan", "Jaringan"], ["main_camera", "Kamera Utama"],
-    ["selfie_camera", "Kamera Selfie"], ["battery", "Baterai"],
-    ["charging", "Charging"], ["os", "OS"],
+    ["SOC", "Processor (SoC)"], ["jaringan", "Jaringan"],
+    ["main_camera", "Kamera Utama"], ["selfie_camera", "Kamera Selfie"],
+    ["battery", "Baterai"], ["charging", "Charging"], ["os", "OS"],
   ];
 
   return (
@@ -269,7 +309,81 @@ export default function ProdukPage() {
                         />
                       </div>
                     ))
-                  : null}
+                  : (
+                    <>
+                      <div>
+                        <label className="text-xs text-gray-500 mb-1 block">Harga (juta)</label>
+                        <input
+                          value={form.harga}
+                          onChange={(e) => setForm({ ...form, harga: e.target.value })}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs text-gray-500 mb-1 block">Stok</label>
+                        <input
+                          value={form.stok}
+                          onChange={(e) => setForm({ ...form, stok: e.target.value })}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400"
+                        />
+                      </div>
+                    </>
+                  )}
+                {isHp && (
+                  <div className="col-span-2">
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs text-gray-500 block">Varian RAM/ROM (harga & stok per varian)</label>
+                      <button
+                        type="button"
+                        onClick={() => setVariants((prev) => [...prev, EMPTY_VARIANT()])}
+                        className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                      >
+                        + Tambah Varian
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {variants.map((v, idx) => (
+                        <div key={idx} className="grid grid-cols-[70px_1fr_1fr_80px_28px] gap-1.5 items-center">
+                          <select
+                            value={v.RAM}
+                            onChange={(e) => setVariantField(idx, "RAM", e.target.value)}
+                            className="border border-gray-200 rounded-lg px-2 py-2 text-xs outline-none focus:border-gray-400 bg-white"
+                          >
+                            {RAM_OPTIONS.map((r) => (
+                              <option key={r} value={r}>{r} GB</option>
+                            ))}
+                          </select>
+                          <input
+                            value={v.ROM}
+                            onChange={(e) => setVariantField(idx, "ROM", e.target.value)}
+                            placeholder="ROM"
+                            className="border border-gray-200 rounded-lg px-2 py-2 text-xs outline-none focus:border-gray-400"
+                          />
+                          <input
+                            value={v.harga}
+                            onChange={(e) => setVariantField(idx, "harga", e.target.value)}
+                            placeholder="Harga (juta)"
+                            className="border border-gray-200 rounded-lg px-2 py-2 text-xs outline-none focus:border-gray-400"
+                          />
+                          <input
+                            value={v.stok}
+                            onChange={(e) => setVariantField(idx, "stok", e.target.value)}
+                            placeholder="Stok"
+                            className="border border-gray-200 rounded-lg px-2 py-2 text-xs outline-none focus:border-gray-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setVariants((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev))}
+                            className="p-1.5 rounded-md hover:bg-red-50 text-gray-400 hover:text-red-500"
+                            title="Hapus varian"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="col-span-2">
                   <label className="text-xs text-gray-500 mb-1 block">Deskripsi Produk (teks panjang)</label>
                   <textarea

@@ -65,7 +65,12 @@ export async function GET(req) {
              d.battery, d.charging, d.os
       FROM produk p
       LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
-      LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+      LEFT JOIN (
+        SELECT d2.*, ROW_NUMBER() OVER (
+          PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+        ) AS rn
+        FROM detail_produk d2
+      ) d ON d.id_produk = p.id_produk AND d.rn = 1
       ${whereClause}
       ORDER BY ${orderBy}
     `;
@@ -75,7 +80,12 @@ export async function GET(req) {
         `SELECT COUNT(*) AS total
          FROM produk p
          LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
-         LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+         LEFT JOIN (
+           SELECT d2.*, ROW_NUMBER() OVER (
+             PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+           ) AS rn
+           FROM detail_produk d2
+         ) d ON d.id_produk = p.id_produk AND d.rn = 1
          ${whereClause}`,
         params
       );
@@ -184,31 +194,79 @@ export async function POST(req) {
     }
     const isHp = kategori.slug === "handphone";
 
+    // Varian RAM/ROM (HP): tiap varian satu baris detail_produk.
+    let variants = null;
+    const variantsRaw = fd.get("variants");
+    if (variantsRaw) {
+      try {
+        const parsed = JSON.parse(String(variantsRaw));
+        if (Array.isArray(parsed) && parsed.length > 0) variants = parsed;
+      } catch {
+        variants = null;
+      }
+    }
+    if (!variants) variants = [{ RAM, ROM, harga: hargaNum, stok: stokNum }];
+    if (!isHp) variants = [{ RAM: "-", ROM: "-", harga: hargaNum, stok: stokNum }];
+
+    if (isHp) {
+      const seen = new Set();
+      variants = variants.map((v) => ({
+        RAM: String(v?.RAM ?? "").trim(),
+        ROM: String(v?.ROM ?? "").trim(),
+        harga: Number(v?.harga),
+        stok: parseInt(String(v?.stok ?? ""), 10),
+      }));
+      for (const v of variants) {
+        if (!ALLOWED_RAM.has(v.RAM) || v.RAM === "-") {
+          return NextResponse.json(
+            { error: "Pilihan RAM tidak valid (gunakan 3, 4, 6, 8, 12, 16, atau 32)." },
+            { status: 400 }
+          );
+        }
+        if (!v.ROM || v.ROM.length > 11) {
+          return NextResponse.json({ error: "ROM varian wajib diisi (maks 11 karakter)." }, { status: 400 });
+        }
+        if (!Number.isFinite(v.harga) || v.harga <= 0) {
+          return NextResponse.json({ error: "Harga varian harus lebih besar dari 0." }, { status: 400 });
+        }
+        if (!Number.isInteger(v.stok) || v.stok < 0) {
+          return NextResponse.json({ error: "Stok varian harus bilangan bulat 0 atau lebih." }, { status: 400 });
+        }
+        const key = `${v.RAM}|${v.ROM}`;
+        if (seen.has(key)) {
+          return NextResponse.json({ error: `Varian ${v.RAM}/${v.ROM} duplikat.` }, { status: 400 });
+        }
+        seen.add(key);
+      }
+    }
+
     const [produkResult] = await connection.query(
       "INSERT INTO produk (nama, jenis, deskripsi, gambar, id_kategori) VALUES (?, ?, ?, ?, ?)",
       [nama, jenis || nama, deskripsi, gambarBuffer, kategori.id_kategori]
     );
     const id_produk = produkResult.insertId;
 
-    await connection.query(
-      `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id_produk,
-        isHp ? RAM : "-",
-        isHp ? ROM : "-",
-        isHp ? SOC : "-",
-        isHp ? jaringan : "-",
-        isHp ? (warna || "Hitam") : warna,
-        hargaNum,
-        stokNum,
-        isHp ? main_camera : "-",
-        isHp ? selfie_camera : "-",
-        isHp ? battery : "-",
-        isHp ? charging : "-",
-        isHp ? os : "-",
-      ]
-    );
+    for (const v of variants) {
+      await connection.query(
+        `INSERT INTO detail_produk (id_produk, RAM, ROM, SOC, jaringan, warna, harga, stok, \`main camera\`, \`selfie camera\`, battery, charging, os)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id_produk,
+          isHp ? v.RAM : "-",
+          isHp ? v.ROM : "-",
+          isHp ? SOC : "-",
+          isHp ? jaringan : "-",
+          isHp ? (warna || "Hitam") : warna,
+          v.harga,
+          v.stok,
+          isHp ? main_camera : "-",
+          isHp ? selfie_camera : "-",
+          isHp ? battery : "-",
+          isHp ? charging : "-",
+          isHp ? os : "-",
+        ]
+      );
+    }
 
     await logAdminAudit(connection, {
       actor: auth.user,

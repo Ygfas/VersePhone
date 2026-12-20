@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { kolomDetailProduk } from "@/lib/products-query";
 
-// Nilai '-' / kosong = spesifikasi tidak berlaku (produk non-HP): jangan ditampilkan.
 function bersih(nilai) {
   const teks = String(nilai ?? "").trim();
   return teks && teks !== "-" ? teks : "";
@@ -13,6 +12,8 @@ export async function GET(request, { params }) {
     const { slug } = await params;
     const idFallback = /^\d+$/.test(String(slug || "")) ? Number(slug) : -1;
 
+    // Satu produk bisa punya beberapa baris detail_produk (varian RAM/ROM dengan
+    // harga & stok masing-masing). Harga termurah jadi default.
     const [rows] = await pool.query(
       `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, p.id_kategori,
               k.nama AS kategori, k.slug AS kategori_slug,
@@ -22,7 +23,8 @@ export async function GET(request, { params }) {
        LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
        WHERE TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-'))) = ?
           OR TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-'))) = ?
-          OR p.id_produk = ?`,
+          OR p.id_produk = ?
+       ORDER BY d.harga ASC, d.id_detail_produk ASC`,
       [slug, slug, idFallback]
     );
 
@@ -31,6 +33,17 @@ export async function GET(request, { params }) {
     }
 
     const data = rows[0];
+    const variants = rows
+      .filter((r) => r.id_detail_produk != null)
+      .map((r) => ({
+        id_detail_produk: r.id_detail_produk,
+        RAM: r.RAM,
+        ROM: r.ROM,
+        harga: r.harga,
+        price: r.harga !== undefined && r.harga !== null ? Math.round(parseFloat(r.harga) * 1000000) : 0,
+        stok: r.stok !== undefined && r.stok !== null ? parseInt(r.stok, 10) : 0,
+      }));
+    const romList = [...new Set(rows.map((r) => bersih(r.ROM)).filter(Boolean))];
 
     const product = {
       id: data.id_produk,
@@ -48,7 +61,7 @@ export async function GET(request, { params }) {
       colors: bersih(data.warna)
         ? bersih(data.warna).replace(/^warna\s*/i, "").split(",").map((c) => c.trim()).filter((c) => c && c !== "-")
         : [],
-      storage: bersih(data.ROM) ? [bersih(data.ROM)] : [],
+      storage: romList.map((r) => r),
       specs: {
         ...(bersih(data.jenis) && { "Model/Jenis": bersih(data.jenis) }),
         ...(data.kategori && { Kategori: data.kategori }),
@@ -63,6 +76,7 @@ export async function GET(request, { params }) {
         ...(bersih(data.charging) && { "Daya Charging": bersih(data.charging) }),
         ...(bersih(data.os) && { "Sistem Operasi": bersih(data.os) }),
       },
+      variants,
     };
 
     return NextResponse.json(product, { status: 200 });

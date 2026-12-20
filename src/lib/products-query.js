@@ -27,7 +27,12 @@ export const PRODUK_SEARCH_SQL = `
     ${kolomDetailProduk()}
   FROM produk p
   LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
-  LEFT JOIN detail_produk d ON p.id_produk = d.id_produk
+  LEFT JOIN (
+    SELECT d2.*, ROW_NUMBER() OVER (
+      PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+    ) AS rn
+    FROM detail_produk d2
+  ) d ON d.id_produk = p.id_produk AND d.rn = 1
 `;
 
 export function gambarProdukUrl(id_produk) {

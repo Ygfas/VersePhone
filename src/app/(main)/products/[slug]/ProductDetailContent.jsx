@@ -19,6 +19,7 @@ export default function ProductDetailContent({ user: serverUser }) {
     const [selectedColor, setSelectedColor] = useState("")
     const [selectedRAM, setSelectedRAM] = useState("")
     const [selectedStorage, setSelectedStorage] = useState("")
+    const [selectedVariantId, setSelectedVariantId] = useState(null)
     
     // State baru untuk mengontrol notifikasi custom
     const [showAuthAlert, setShowAuthAlert] = useState(false)
@@ -72,6 +73,11 @@ export default function ProductDetailContent({ user: serverUser }) {
                     }
 
                     if (data.storage?.length > 0) setSelectedStorage(data.storage[0])
+                    if (Array.isArray(data.variants) && data.variants.length > 0) {
+                        setSelectedVariantId(data.variants[0].id_detail_produk)
+                        setSelectedRAM(String(data.variants[0].RAM || ""))
+                        setSelectedStorage(String(data.variants[0].ROM || ""))
+                    }
                 }
             } catch (err) {
                 console.error("Gagal memuat detail produk:", err)
@@ -104,6 +110,7 @@ export default function ProductDetailContent({ user: serverUser }) {
 
         const query = new URLSearchParams({
             productId: targetId,
+            id_detail_produk: String(selectedVariant?.id_detail_produk || ""),
             slug: params.slug,
             warna: selectedColor,
             ram: selectedRAM,
@@ -125,13 +132,13 @@ export default function ProductDetailContent({ user: serverUser }) {
         if (!product?.id_detail_produk) return
 
         await addItem({
-            id_detail_produk: product.id_detail_produk,
+            id_detail_produk: selectedVariant?.id_detail_produk || product.id_detail_produk,
             nama_produk: product.title,
             brand: product.brand,
-            harga: product.price,
+            harga: selectedVariant?.price ?? product.price,
             image: product.image,
-            RAM: String(selectedRAM).replace(" GB", ""),
-            ROM: selectedStorage,
+            RAM: String(selectedVariant?.RAM ?? selectedRAM).replace(" GB", ""),
+            ROM: selectedVariant?.ROM || selectedStorage,
             warna: selectedColor,
         })
         setCartNote("Masuk keranjang")
@@ -171,7 +178,18 @@ export default function ProductDetailContent({ user: serverUser }) {
         )
     }
 
-    const ramOptions = product.specs?.RAM ? [product.specs.RAM] : (product.RAM ? [`${product.RAM} GB`] : [])
+    const variants = Array.isArray(product.variants) && product.variants.length > 0
+        ? product.variants
+        : [{
+            id_detail_produk: product.id_detail_produk,
+            RAM: product.RAM || "-",
+            ROM: product.ROM || "-",
+            price: product.price,
+            stok: product.stock,
+        }]
+    const selectedVariant = variants.find((v) => v.id_detail_produk === selectedVariantId) || variants[0]
+    const labelVarian = (v) => [v.RAM && v.RAM !== "-" ? v.RAM : "", v.ROM && v.ROM !== "-" ? v.ROM : ""].filter(Boolean).join(" / ")
+    const adaPilihanKapasitas = variants.some((v) => (v.RAM && v.RAM !== "-") || (v.ROM && v.ROM !== "-"))
 
     return (
         <div className="min-h-screen bg-white dark:bg-neutral-900 pb-20 relative">
@@ -241,11 +259,11 @@ export default function ProductDetailContent({ user: serverUser }) {
                         {/* HARGA & STOK */}
                         <section className="py-6 border-y border-slate-100 dark:border-white/5">
                             <div className="flex items-baseline gap-4">
-                                <span className="text-4xl font-black text-blue-600">{formatPrice(product.price)}</span>
+                                <span className="text-4xl font-black text-blue-600">{formatPrice(selectedVariant.price)}</span>
                             </div>
                             <p className="text-green-600 text-sm font-bold mt-2 flex items-center gap-2">
                                 <span className="w-2 h-2 bg-green-600 rounded-full animate-pulse" />
-                                Stok Tersedia ({product.stock} unit)
+                                Stok Tersedia ({selectedVariant.stok} unit)
                             </p>
                         </section>
 
@@ -270,42 +288,25 @@ export default function ProductDetailContent({ user: serverUser }) {
                             </section>
                         )}
 
-                        {/* PILIH RAM */}
-                        {ramOptions.length > 0 && (
+                        {/* PILIH KAPASITAS (VARIAN RAM/ROM) */}
+                        {adaPilihanKapasitas && (
                             <section className="space-y-4">
-                                <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Pilihan Kapasitas RAM</h3>
+                                <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Pilih Kapasitas</h3>
                                 <div className="flex flex-wrap gap-3">
-                                    {ramOptions.map((ram) => (
+                                    {variants.map((v) => (
                                         <button
-                                            key={ram}
-                                            onClick={() => setSelectedRAM(ram)}
-                                            className={`px-5 py-2.5 rounded-xl border-2 font-bold text-sm transition-all ${selectedRAM === ram
+                                            key={v.id_detail_produk}
+                                            onClick={() => {
+                                                setSelectedVariantId(v.id_detail_produk)
+                                                setSelectedRAM(String(v.RAM || ""))
+                                                setSelectedStorage(String(v.ROM || ""))
+                                            }}
+                                            className={`px-5 py-2.5 rounded-xl border-2 font-bold text-sm transition-all ${selectedVariant.id_detail_produk === v.id_detail_produk
                                                 ? 'border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-900/20'
                                                 : 'border-slate-100 dark:border-white/5 dark:text-white hover:border-slate-200'
                                                 }`}
                                         >
-                                            {ram}
-                                        </button>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-
-                        {/* PILIH STORAGE */}
-                        {product.storage?.length > 0 && (
-                            <section className="space-y-4">
-                                <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Pilih Kapasitas Internal Storage</h3>
-                                <div className="grid grid-cols-2 gap-3">
-                                    {product.storage.map((size) => (
-                                        <button
-                                            key={size}
-                                            onClick={() => setSelectedStorage(size)}
-                                            className={`py-4 rounded-xl border-2 font-bold text-sm transition-all ${selectedStorage === size
-                                                ? 'border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-900/20'
-                                                : 'border-slate-100 dark:border-white/5 dark:text-white hover:border-slate-200'
-                                                }`}
-                                        >
-                                            {size}
+                                            {labelVarian(v)}
                                         </button>
                                     ))}
                                 </div>
