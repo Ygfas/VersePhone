@@ -16,6 +16,7 @@ export async function GET(request, { params }) {
     // harga & stok masing-masing). Harga termurah jadi default.
     const [rows] = await pool.query(
       `SELECT p.id_produk, p.nama, p.jenis, p.deskripsi, p.id_kategori,
+              CRC32(p.gambar) AS gambar_ver,
               k.nama AS kategori, k.slug AS kategori_slug,
               ${kolomDetailProduk()}
        FROM produk p
@@ -57,7 +58,9 @@ export async function GET(request, { params }) {
       price: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       originalPrice: data.harga !== undefined && data.harga !== null ? parseFloat(data.harga) * 1000000 : 0,
       stock: data.stok !== undefined && data.stok !== null ? parseInt(data.stok, 10) : 0,
-      image: data.id_produk ? `/api/product/image/${data.id_produk}` : "/placeholder.png",
+      image: data.id_produk
+        ? `/api/product/image/${data.id_produk}${data.gambar_ver ? `?v=${data.gambar_ver}` : ""}`
+        : "/placeholder.png",
       colors: bersih(data.warna)
         ? bersih(data.warna).replace(/^warna\s*/i, "").split(",").map((c) => c.trim()).filter((c) => c && c !== "-")
         : [],

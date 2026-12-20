@@ -7,6 +7,7 @@ export function kolomDetailProduk(alias = "d") {
 
 export const PRODUK_LIST_SQL = `
   SELECT p.id_produk, p.nama, p.jenis, p.id_kategori,
+    CRC32(p.gambar) AS gambar_ver,
     k.nama AS kategori, k.slug AS kategori_slug,
     ${kolomDetailProduk()},
     (SELECT COUNT(*) FROM review_produk rv WHERE rv.id_produk = p.id_produk) AS review_count,
@@ -23,6 +24,7 @@ export const PRODUK_LIST_SQL = `
 
 export const PRODUK_SEARCH_SQL = `
   SELECT p.id_produk, p.nama, p.jenis, p.id_kategori,
+    CRC32(p.gambar) AS gambar_ver,
     k.nama AS kategori, k.slug AS kategori_slug,
     ${kolomDetailProduk()}
   FROM produk p
@@ -35,14 +37,15 @@ export const PRODUK_SEARCH_SQL = `
   ) d ON d.id_produk = p.id_produk AND d.rn = 1
 `;
 
-export function gambarProdukUrl(id_produk) {
-  return id_produk ? `/api/product/image/${id_produk}` : null;
+export function gambarProdukUrl(id_produk, versi) {
+  if (!id_produk) return null;
+  return versi ? `/api/product/image/${id_produk}?v=${versi}` : `/api/product/image/${id_produk}`;
 }
 
 // List publik: ganti kolom gambar jadi URL endpoint gambar, bukan base64.
 export function petakanGambarProduk(rows) {
   return rows.map((item) => {
-    const { rn: _rn, ...rest } = item;
-    return { ...rest, gambar: gambarProdukUrl(item.id_produk) };
+    const { rn: _rn, gambar_ver: gambarVer, ...rest } = item;
+    return { ...rest, gambar: gambarProdukUrl(item.id_produk, gambarVer) };
   });
 }

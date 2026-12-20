@@ -18,6 +18,7 @@ export async function GET(request, { params }) {
       },
     });
   } catch (error) {
-    return new NextResponse(error.message, { status: 500 });
+    console.error(error);
+    return new NextResponse("Terjadi kesalahan pada server.", { status: 500 });
   }
 }

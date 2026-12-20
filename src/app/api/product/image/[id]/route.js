@@ -19,10 +19,11 @@ export async function GET(request, { params }) {
       status: 200,
       headers: {
         "Content-Type": "image/jpeg",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
       },
     });
   } catch (error) {
-    return new NextResponse(error.message, { status: 500 });
+    console.error(error);
+    return new NextResponse("Terjadi kesalahan pada server.", { status: 500 });
   }
 }
