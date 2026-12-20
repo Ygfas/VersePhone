@@ -67,7 +67,7 @@ export async function GET(req) {
       LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
       LEFT JOIN (
         SELECT d2.*, ROW_NUMBER() OVER (
-          PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+          PARTITION BY d2.id_produk ORDER BY (d2.stok > 0) DESC, d2.harga ASC, d2.id_detail_produk ASC
         ) AS rn
         FROM detail_produk d2
       ) d ON d.id_produk = p.id_produk AND d.rn = 1
@@ -82,7 +82,7 @@ export async function GET(req) {
          LEFT JOIN kategori k ON k.id_kategori = p.id_kategori
          LEFT JOIN (
            SELECT d2.*, ROW_NUMBER() OVER (
-             PARTITION BY d2.id_produk ORDER BY d2.harga ASC, d2.id_detail_produk ASC
+             PARTITION BY d2.id_produk ORDER BY (d2.stok > 0) DESC, d2.harga ASC, d2.id_detail_produk ASC
            ) AS rn
            FROM detail_produk d2
          ) d ON d.id_produk = p.id_produk AND d.rn = 1

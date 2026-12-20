@@ -74,9 +74,10 @@ export default function ProductDetailContent({ user: serverUser }) {
 
                     if (data.storage?.length > 0) setSelectedStorage(data.storage[0])
                     if (Array.isArray(data.variants) && data.variants.length > 0) {
-                        setSelectedVariantId(data.variants[0].id_detail_produk)
-                        setSelectedRAM(String(data.variants[0].RAM || ""))
-                        setSelectedStorage(String(data.variants[0].ROM || ""))
+                        const v0 = data.variants.find((v) => v.stok > 0) || data.variants[0]
+                        setSelectedVariantId(v0.id_detail_produk)
+                        setSelectedRAM(String(v0.RAM || ""))
+                        setSelectedStorage(String(v0.ROM || ""))
                     }
                 }
             } catch (err) {
@@ -89,6 +90,10 @@ export default function ProductDetailContent({ user: serverUser }) {
     }, [params.slug])
 
     const handleBuyNow = () => {
+        if ((selectedVariant?.stok ?? product?.stock ?? 0) <= 0) {
+            alert("Stok varian ini sedang habis.")
+            return
+        }
         if (!user) {
             // Tampilkan custom alert
             setShowAuthAlert(true)
@@ -121,6 +126,10 @@ export default function ProductDetailContent({ user: serverUser }) {
     }
 
     const handleAddToCart = async () => {
+        if ((selectedVariant?.stok ?? product?.stock ?? 0) <= 0) {
+            alert("Stok varian ini sedang habis.")
+            return
+        }
         if (!user) {
             setShowAuthAlert(true)
             setTimeout(() => {
@@ -293,9 +302,12 @@ export default function ProductDetailContent({ user: serverUser }) {
                             <section className="space-y-4">
                                 <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Pilih Kapasitas</h3>
                                 <div className="flex flex-wrap gap-3">
-                                    {variants.map((v) => (
+                                    {variants.map((v) => {
+                                        const habis = v.stok <= 0
+                                        return (
                                         <button
                                             key={v.id_detail_produk}
+                                            disabled={habis}
                                             onClick={() => {
                                                 setSelectedVariantId(v.id_detail_produk)
                                                 setSelectedRAM(String(v.RAM || ""))
@@ -304,11 +316,12 @@ export default function ProductDetailContent({ user: serverUser }) {
                                             className={`px-5 py-2.5 rounded-xl border-2 font-bold text-sm transition-all ${selectedVariant.id_detail_produk === v.id_detail_produk
                                                 ? 'border-blue-600 bg-blue-50 text-blue-600 dark:bg-blue-900/20'
                                                 : 'border-slate-100 dark:border-white/5 dark:text-white hover:border-slate-200'
-                                                }`}
+                                                } ${habis ? 'opacity-40 cursor-not-allowed' : ''}`}
                                         >
-                                            {labelVarian(v)}
+                                            {labelVarian(v)}{habis ? " (Habis)" : ""}
                                         </button>
-                                    ))}
+                                        )
+                                    })}
                                 </div>
                             </section>
                         )}
@@ -323,15 +336,15 @@ export default function ProductDetailContent({ user: serverUser }) {
                                     className="w-full md:w-[25vw] rounded-2xl bg-blue-600 py-4 font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] shadow-lg shadow-blue-600/20 disabled:opacity-70 disabled:cursor-not-allowed"
                                 >
                                     Beli Sekarang
-                                </motion.button>
+                                    </motion.button>
                             </motion.div>
                             <div className="flex justify-center">
                                 <button
                                     onClick={handleAddToCart}
-                                    disabled={showAuthAlert}
+                                    disabled={showAuthAlert || selectedVariant.stok <= 0}
                                     className="w-full md:w-[25vw] rounded-2xl border border-blue-600 py-4 font-bold text-blue-600 transition-all hover:bg-blue-50 active:scale-[0.98] disabled:opacity-70"
                                 >
-                                    {cartNote || "Masuk Keranjang"}
+                                    {selectedVariant.stok <= 0 ? "Stok Habis" : (cartNote || "Masuk Keranjang")}
                                 </button>
                             </div>
                             <div className="grid grid-cols-1 gap-3">

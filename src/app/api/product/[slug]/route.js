@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
        WHERE TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.jenis), '[^a-zA-Z0-9]+', '-'))) = ?
           OR TRIM(BOTH '-' FROM LOWER(REGEXP_REPLACE(TRIM(p.nama), '[^a-zA-Z0-9]+', '-'))) = ?
           OR p.id_produk = ?
-       ORDER BY d.harga ASC, d.id_detail_produk ASC`,
+       ORDER BY (d.stok > 0) DESC, d.harga ASC, d.id_detail_produk ASC`,
       [slug, slug, idFallback]
     );
 
