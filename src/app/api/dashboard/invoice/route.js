@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 const SORT_MAP = {
   newest: "t.id_transaksi DESC",
   oldest: "t.id_transaksi ASC",
-  total_desc: "dp.harga DESC, t.id_transaksi DESC",
-  total_asc: "dp.harga ASC, t.id_transaksi DESC",
+  total_desc: "COALESCE(t.total_bayar, dp.harga * 1000000) DESC, t.id_transaksi DESC",
+  total_asc: "COALESCE(t.total_bayar, dp.harga * 1000000) ASC, t.id_transaksi DESC",
 };
 
 const VALID_STATUSES = new Set(["Pending", "Process", "Shipped", "Delivered", "Success", "Cancelled"]);
@@ -69,6 +69,7 @@ export async function GET(req) {
         t.metode,
         t.qty,
         t.id_detail_produk,
+        t.total_bayar,
         p.id_produk,
         p.nama AS brand_produk,
         COALESCE(p.jenis, p.nama) AS nama_produk,
@@ -84,7 +85,10 @@ export async function GET(req) {
         LEFT(HEX(pem.bukti_pembayaran), 8) AS proof_hex
         ${paginated ? "" : ", TO_BASE64(pem.bukti_pembayaran) as bukti_pembayaran"}
       FROM transaksi t
-      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN (SELECT id_transaksi, MIN(id_item) AS id_item FROM order_item GROUP BY id_transaksi) omin
+        ON omin.id_transaksi = t.id_transaksi
+      LEFT JOIN order_item oi ON oi.id_item = omin.id_item
+      LEFT JOIN detail_produk dp ON dp.id_detail_produk = COALESCE(oi.id_detail_produk, t.id_detail_produk)
       LEFT JOIN produk p ON dp.id_produk = p.id_produk
       LEFT JOIN form_transaksi f ON t.id_form = f.id_form
       LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
@@ -95,7 +99,10 @@ export async function GET(req) {
         pool.query(
           `SELECT COUNT(*) AS total
            FROM transaksi t
-           LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+           LEFT JOIN (SELECT id_transaksi, MIN(id_item) AS id_item FROM order_item GROUP BY id_transaksi) omin
+             ON omin.id_transaksi = t.id_transaksi
+           LEFT JOIN order_item oi ON oi.id_item = omin.id_item
+           LEFT JOIN detail_produk dp ON dp.id_detail_produk = COALESCE(oi.id_detail_produk, t.id_detail_produk)
            LEFT JOIN produk p ON dp.id_produk = p.id_produk
            LEFT JOIN form_transaksi f ON t.id_form = f.id_form
            LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
@@ -132,7 +139,7 @@ export async function GET(req) {
           brand_produk: r.brand_produk,
           specs: [r.RAM ? `${r.RAM}GB` : null, r.ROM, r.warna].filter(Boolean).join(" / "),
           harga: Number(r.harga || 0),
-          hargaIdr: toIdr(r.harga),
+          hargaIdr: Number(r.total_bayar) > 0 ? Math.round(Number(r.total_bayar)) : toIdr(r.harga),
           pembeli: [r.first_name, r.user_name].filter(Boolean).join(" ").trim() || "Pelanggan",
           alamat: r.alamat || "-",
           kontak: r.no_tlp_or_email || "-",
@@ -242,9 +249,9 @@ export async function POST(req) {
 
     const kodeTransaksi = `TRX-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const [trxRes] = await connection.query(
-      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran)
-       VALUES (?, ?, ?, ?, ?, 0, ?)`,
-      [id_user, kodeTransaksi, initialStatus, detail.id_detail_produk, formRes.insertId, payRes.insertId]
+      `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, total_bayar)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+      [id_user, kodeTransaksi, initialStatus, detail.id_detail_produk, formRes.insertId, payRes.insertId, Math.round(Number(detail.harga || 0) * 1000000)]
     );
 
     await logAdminAudit(connection, {

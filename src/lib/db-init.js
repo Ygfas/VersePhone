@@ -131,7 +131,8 @@ export async function ensureAdminTables() {
         `ALTER TABLE transaksi
            ADD COLUMN IF NOT EXISTS voucher VARCHAR(30) NULL,
            ADD COLUMN IF NOT EXISTS diskon DECIMAL(14,2) NOT NULL DEFAULT 0,
-           ADD COLUMN IF NOT EXISTS resi VARCHAR(60) NULL`
+           ADD COLUMN IF NOT EXISTS resi VARCHAR(60) NULL,
+           ADD COLUMN IF NOT EXISTS total_bayar DECIMAL(14,2) NULL`
       );
 
       // Foto bukti ulasan + status moderasi. Baris lama dianggap disetujui;

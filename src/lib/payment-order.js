@@ -82,14 +82,15 @@ export async function catatPesananManual(connection, data, file) {
   );
 
   const kode_transaksi = `TRX-${Date.now()}`;
+  const hargaItem = Math.round(Number(detailRows[0].harga || 0) * 1000000);
   const [trxResult] = await connection.query(
-    `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran) 
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [validIdUser, kode_transaksi, "Pending", id_detail_produk, formResult.insertId, validIdalamat, bayarResult.insertId]
+    `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, total_bayar) 
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [validIdUser, kode_transaksi, "Pending", id_detail_produk, formResult.insertId, validIdalamat, bayarResult.insertId, hargaItem]
   );
   await connection.query(
     "INSERT INTO order_item (id_transaksi, id_detail_produk, qty, harga) VALUES (?, ?, ?, ?)",
-    [trxResult.insertId, id_detail_produk, totalQty, Math.round(Number(detailRows[0].harga || 0) * 1000000)]
+    [trxResult.insertId, id_detail_produk, totalQty, hargaItem]
   );
 
   return { kode_transaksi };
@@ -309,7 +310,9 @@ export async function prosesPesananGateway(connection, body) {
       stok: Number(row.stok || 0),
     });
   }
-  const id_detail_produk = detailRow.id_detail_produk;
+  // Varian yang tersimpan di transaksi harus varian yang benar-benar dibeli
+  // (items[0].id_detail_produk), bukan baris detail_produk pertama dari produk.
+  const id_detail_produk = orderItems[0]?.id_detail_produk ?? detailRow.id_detail_produk;
   const order_id = `TRX-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
   // 2. Generate Midtrans Snap Transaction
@@ -441,8 +444,8 @@ export async function prosesPesananGateway(connection, body) {
   // memindahkannya ke Process setelah barang diserahkan.
   const initialStatus = "Pending";
   const [trxResult] = await connection.query(
-    `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty, voucher, diskon) 
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO transaksi (id_user, kode_transaksi, status, id_detail_produk, id_form, id_alamat, id_pembayaran, metode, qty, voucher, diskon, total_bayar) 
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       validIdUser,
       order_id,
@@ -455,6 +458,7 @@ export async function prosesPesananGateway(connection, body) {
       totalQty,
       voucherInfo?.kode || null,
       voucherInfo?.diskon || 0,
+      Math.round(Number(price)) || 0,
     ]
   );
 

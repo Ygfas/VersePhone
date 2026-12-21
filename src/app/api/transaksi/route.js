@@ -32,6 +32,7 @@ export async function GET(req) {
         t.voucher,
         t.diskon,
         t.resi,
+        t.total_bayar,
         p.id_produk,
         p.nama as brand_produk,
         COALESCE(p.jenis, p.nama) as nama_produk,
@@ -47,7 +48,10 @@ export async function GET(req) {
         DATE_FORMAT(pem.waktu_pembayaran, '%Y-%m-%d %H:%i:%s') AS waktu_sql,
         LEFT(HEX(pem.bukti_pembayaran), 8) AS proof_hex
       FROM transaksi t
-      LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+      LEFT JOIN (SELECT id_transaksi, MIN(id_item) AS id_item FROM order_item GROUP BY id_transaksi) omin
+        ON omin.id_transaksi = t.id_transaksi
+      LEFT JOIN order_item oi ON oi.id_item = omin.id_item
+      LEFT JOIN detail_produk dp ON dp.id_detail_produk = COALESCE(oi.id_detail_produk, t.id_detail_produk)
       LEFT JOIN produk p ON dp.id_produk = p.id_produk
       LEFT JOIN form_transaksi f ON t.id_form = f.id_form
       LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
@@ -86,10 +90,14 @@ export async function GET(req) {
 
     // Format data untuk kebutuhan frontend
     const formatted = rows.map((r) => {
-      // Hitung harga dalam rupiah
-      const numericPrice = r.harga
+      // Harga varian (juta) -> rupiah, dipakai hanya sebagai fallback order lama.
+      const hargaVarian = r.harga
         ? Math.round(parseFloat(r.harga) * 1000000)
         : 0;
+      // Nominal yang benar-benar dibayar (termasuk ongkir/biaya - diskon).
+      const numericPrice = Number(r.total_bayar) > 0
+        ? Math.round(Number(r.total_bayar))
+        : hargaVarian * (Number(r.qty) || 1);
 
       // Format tanggal (selalu ditampilkan dalam zona Asia/Jakarta).
       // Epoch di kode transaksi dipakai lebih dulu supaya baris lama yang

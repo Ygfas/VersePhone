@@ -32,11 +32,14 @@ export async function GET(req) {
 
     const [[trxRows], [readRows], [pengumumanRows]] = await Promise.all([
       pool.query(
-        `SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode,
+        `SELECT t.id_transaksi, t.kode_transaksi, t.status, t.metode, t.total_bayar,
                 COALESCE(pr.jenis, pr.nama, 'Produk') AS nama,
                 dp.harga, pem.waktu_pembayaran
          FROM transaksi t
-         LEFT JOIN detail_produk dp ON t.id_detail_produk = dp.id_detail_produk
+         LEFT JOIN (SELECT id_transaksi, MIN(id_item) AS id_item FROM order_item GROUP BY id_transaksi) omin
+           ON omin.id_transaksi = t.id_transaksi
+         LEFT JOIN order_item oi ON oi.id_item = omin.id_item
+         LEFT JOIN detail_produk dp ON dp.id_detail_produk = COALESCE(oi.id_detail_produk, t.id_detail_produk)
          LEFT JOIN produk pr ON dp.id_produk = pr.id_produk
          LEFT JOIN pembayaran pem ON t.id_pembayaran = pem.id_pembayaran
          WHERE t.id_user = ?
@@ -66,11 +69,12 @@ export async function GET(req) {
       const meta = STATUS_META[status];
       const key = `order:${r.id_transaksi}:${status.toLowerCase()}`;
 
+      const nominal = Number(r.total_bayar) > 0 ? Number(r.total_bayar) : toIdr(r.harga);
       return {
         key,
         type: meta.type,
         title: meta.title,
-        body: `${r.nama} • ${rupiah.format(toIdr(r.harga))}`,
+        body: `${r.nama} • ${rupiah.format(nominal)}`,
         detail: `Pesanan ${r.kode_transaksi}`,
         orderCode: r.kode_transaksi,
         orderId: r.id_transaksi,
